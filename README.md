@@ -14,6 +14,7 @@
 gate0a/探针清单.md               # Gate 0a 探针（A0、A1、P1–P8）+ 判据 + 结果记录表（P1 已跑，见 §7）
 gate0a/A0-构建尝试记录.md       # A0：servo 0.9.0 在本机的构建尝试（进行中）
 gate0a/probe-surfman/          # P1 探针的 Rust crate（surfman 层，实跑：Intel PASS / NVIDIA FAIL）
+gate0a/probe-servo-run/        # A0 探针：servo 0.9.0 + winit_minimal 变体（实跑：编过 + 加载 data URL 到 Complete）
 crates/zenith-constellation/   # 调度中心：信任域(ScriptEventLoop)隔离 / 预热池 / 崩溃恢复 / EvictedSessionRecord
 crates/zenith-render/          # 无窗口 surfman::Device / AdaptiveRenderingContext / RefreshDriver 接驳
 crates/zenith-ipc/             # 双缓冲 SHM（memfd 双映射 + rkyv::access）/ UDS JSON-RPC 2.0 / Spool 写入器
@@ -27,6 +28,7 @@ tests/gate0b/                  # SHM 违约子进程用例 + 0px 测量器
 ## 下一步
 
 1. **Gate 0a（两周级）**：无窗口 `surfman::Device` + `WebRender` 上下文存活；关窗后 `semantic.get_tree` 仍能答；重开窗口恢复且纹理/字形缓存零重载。→ 逐项看 [gate0a/探针清单.md](gate0a/探针清单.md)（A0 → A1 → P1 … P8）；全部通过进 0b，任一不过走总书 6.3 退出条件。
+   - **当前**：A0 ☑、P1 ☑（有条件）；下一项 **A1**（`take_window` → `set_window`）。
 2. 0b：SHM 违约用例 + `0px` 测量器（按契约五测量基准）。
 3. 0c：沙箱（Linux x86_64 / macOS arm64） + `250ms` 预热轮换。
 4. 之后：Gate 1。

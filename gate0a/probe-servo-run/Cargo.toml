@@ -1,0 +1,14 @@
+[package]
+name = "probe-servo"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+servo = "=0.9.0"
+winit = "0.30"
+euclid = "0.22"
+url = "2"
+webrender_api = "0.70"
+tracing = "0.1"
+raw-window-handle = "0.6"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
