@@ -11,7 +11,9 @@
 ## 目录约定（Gate 0a 通过后创建）
 
 ```text
-gate0a/探针清单.md               # 已落盘：Gate 0a 探针（A0、A1、P1–P8）+ 判据 + 结果记录表
+gate0a/探针清单.md               # Gate 0a 探针（A0、A1、P1–P8）+ 判据 + 结果记录表（P1 已跑，见 §7）
+gate0a/A0-构建尝试记录.md       # A0：servo 0.9.0 在本机的构建尝试（进行中）
+gate0a/probe-surfman/          # P1 探针的 Rust crate（surfman 层，实跑：Intel PASS / NVIDIA FAIL）
 crates/zenith-constellation/   # 调度中心：信任域(ScriptEventLoop)隔离 / 预热池 / 崩溃恢复 / EvictedSessionRecord
 crates/zenith-render/          # 无窗口 surfman::Device / AdaptiveRenderingContext / RefreshDriver 接驳
 crates/zenith-ipc/             # 双缓冲 SHM（memfd 双映射 + rkyv::access）/ UDS JSON-RPC 2.0 / Spool 写入器

@@ -1,0 +1,4 @@
+target/
+
+# NVIDIA 驱动在进程工作目录生成的日志目录（探针跑完会把 cwd 落在这里）
+NVIDIA Corporation/

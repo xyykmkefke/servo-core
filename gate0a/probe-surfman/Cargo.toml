@@ -1,0 +1,18 @@
+[package]
+name = "probe-surfman"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Gate 0a P1 探针：无窗口（无 winit / 无 OS 窗口）下建立 surfman Device + Context + 离屏 Surface 并读写像素"
+
+[dependencies]
+surfman = "0.14.0"
+euclid = "0.22"
+gl = "0.14"
+
+[profile.dev]
+opt-level = 1
+
+[[bin]]
+name = "probe-surfman"
+path = "src/main.rs"
