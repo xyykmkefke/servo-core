@@ -2,7 +2,7 @@
 
 > **项目一**：面向管线级重构与人机共驾的多进程浏览器内核
 > **状态**：已立项（v3.4）·　**下一步：Gate 0a 证伪实验（两周级）**
-> **立项书**：[立项说明书.md](立项说明书.md)　|　总书：[co-driving-browser/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md](https://github.com/xyykmkefke/co-driving-browser/blob/main/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md)
+> **立项书**：[立项说明书.md](立项说明书.md)　|　**Gate 0a 探针清单**：[gate0a/探针清单.md](gate0a/探针清单.md)　|　总书：[co-driving-browser/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md](https://github.com/xyykmkefke/co-driving-browser/blob/main/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md)
 
 - **交付形态**：Rust 核心库 Workspace（供 `human-shell` 静态链接） + 独立沙箱内容子进程二进制 `servo-content-worker`
 - **上游基线**：Servo v0.9.0 tag（fork，`Cargo.lock` 入库）
@@ -11,6 +11,7 @@
 ## 目录约定（Gate 0a 通过后创建）
 
 ```text
+gate0a/探针清单.md               # 已落盘：Gate 0a 探针（A0、A1、P1–P8）+ 判据 + 结果记录表
 crates/zenith-constellation/   # 调度中心：信任域(ScriptEventLoop)隔离 / 预热池 / 崩溃恢复 / EvictedSessionRecord
 crates/zenith-render/          # 无窗口 surfman::Device / AdaptiveRenderingContext / RefreshDriver 接驳
 crates/zenith-ipc/             # 双缓冲 SHM（memfd 双映射 + rkyv::access）/ UDS JSON-RPC 2.0 / Spool 写入器
@@ -23,7 +24,7 @@ tests/gate0b/                  # SHM 违约子进程用例 + 0px 测量器
 
 ## 下一步
 
-1. **Gate 0a（两周级）**：无窗口 `surfman::Device` + `WebRender` 上下文存活；关窗后 `semantic.get_tree` 仍能答；重开窗口恢复且纹理/字形缓存零重载。→ 通过进 0b；不通过走总书 6.3 退出条件。
+1. **Gate 0a（两周级）**：无窗口 `surfman::Device` + `WebRender` 上下文存活；关窗后 `semantic.get_tree` 仍能答；重开窗口恢复且纹理/字形缓存零重载。→ 逐项看 [gate0a/探针清单.md](gate0a/探针清单.md)（A0 → A1 → P1 … P8）；全部通过进 0b，任一不过走总书 6.3 退出条件。
 2. 0b：SHM 违约用例 + `0px` 测量器（按契约五测量基准）。
 3. 0c：沙箱（Linux x86_64 / macOS arm64） + `250ms` 预热轮换。
 4. 之后：Gate 1。
