@@ -45,8 +45,9 @@ jobs:
           PID=$!
           sleep 25
           echo "---- children of $PID:"
-          ps -o pid= -P $PID || true
-          CHILD=$(ps -o pid= -P $PID | head -1 | tr -d ' ')
+          pgrep -P $PID || true
+          CHILD=$(pgrep -P $PID | head -1)
+          echo "---- main alive: $(kill -0 $PID 2>/dev/null && echo yes || echo no)" 
           echo "---- out/run.log:"
           cat ../out/run.log
           echo "---- sbcheck C helper (sandbox_check on the content pid):"
@@ -65,8 +66,9 @@ jobs:
               return 0;
           }
           C
-          cc -o ../out/sbcheck ../out/sbcheck.c 2>/dev/null || true
+          cc -o ../out/sbcheck ../out/sbcheck.c || true
           [ -n "$CHILD" ] && ../out/sbcheck "$CHILD" /etc/passwd /etc/hosts /usr/lib/dyld || echo "no child pid"
+          echo "---- run.log grep panic: $(grep -ci panic ../out/run.log || true)"
           kill $PID 2>/dev/null || true
           echo "---- sem.txt head:"
           head -20 ../out/sem.txt || true
