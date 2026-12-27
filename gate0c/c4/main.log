@@ -1,0 +1,214 @@
+libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31244 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31245 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,2)), pool=1
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,5)), pool=1
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,1): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31307 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,8)), pool=1
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,4): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,4): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,4): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31350 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,11)), pool=1
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,7): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,7): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,7): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pid=31392 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,14)), pool=1
+[2026-12-27T17:15:16Z ERROR servo_constellation::constellation] Error sending message to (1,10): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31434 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,17)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,13): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,13): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,13): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31476 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31518 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,20)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,16): SerializationError("Error in IO: Broken pipe (os error 32).")
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,23)), pool=1
+[gate0c-sandbox] pre-unshare uid=[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,19): SerializationError("Error in IO: Broken pipe (os error 32).")
+0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31560 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,26)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,22): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,22): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,22): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pid=31602 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31644 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,29)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,25): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,25): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,25): SerializationError("Error in IO: Broken pipe (os error 32).")
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,32)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,28): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31686 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,35)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,31): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31728 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,38)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,34): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,34): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,34): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31770 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,41)), pool=1
+[2026-12-27T17:15:17Z ERROR servo_constellation::constellation] Error sending message to (1,37): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31812 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,44)), pool=1
+[2026-12-27T17:15:18Z ERROR servo_constellation::constellation] Error sending message to (1,40): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31854 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,47)), pool=1
+[2026-12-27T17:15:18Z ERROR servo_constellation::constellation] Error sending message to (1,43): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31896 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,50)), pool=1
+[2026-12-27T17:15:20Z ERROR servo_constellation::constellation] Error sending message to (1,46): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31938 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,53)), pool=1
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,49): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=31980 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,56)), pool=1
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,52): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,52): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,52): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=32022 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,59)), pool=1
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[gate0c-sandbox] pid=32064 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] took a standby EventLoop for WebViewId(PainterId(1), (0,1)) (pool left: 0)
+[c4] maybe_prewarm enter webview=WebViewId(PainterId(1), (0,1))
+[c4] got webview state, spawning standby EventLoop
+[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+[gate0c-sandbox] setgroups=deny ok
+[gate0c-sandbox] pid=32106 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)
+[c4] standby EventLoop spawned
+[c4] pre-warmed a standby EventLoop (about:blank pipeline (1,62)), pool=1
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,58): SerializationError("Error in IO: Broken pipe (os error 32).")

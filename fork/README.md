@@ -1,10 +1,10 @@
 # fork 补丁存档（Gate 0a / 0b / 0c 的 fork 改动）
 
 **上游基线**：`servo/servo` tag **`v0.9.0`** → commit `d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`
-**fork 分支**：`gate0a-p6p7`（从 v0.9.0 起 **5 个提交**：Windows 侧 3 个 + WSL 侧 2 个：C1b、C3）
+**fork 分支**：`gate0a-p6p7`（从 v0.9.0 起 **6 个提交**：Windows 侧 3 个 + WSL 侧 3 个：C1b、C3、C4）
 **工作副本（在工作区外，临时目录，随时可能没了）**：
 - Windows：`C:/tmp/g0-fork/servo` → 到 `a0d9025ef`
-- WSL2：`/root/g0c/servo` → 到 `32a09231c`（多 C1b、C3 两个提交）
+- WSL2：`/root/g0c/servo` → 到 `e87edf145`（多 C1b、C3、C4 三个提交）
 
 **为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
 
@@ -17,6 +17,7 @@
 | 3 | `a0d9025ef` | gate0b **B2**：`WebView::set_detached_semantic(bool)` —— Detached 下提交空 DisplayList 并跳过 `renderer.update/clear/render` | `0003-gate0b-B2-...patch` |
 | 4 | `af4407b4b` | gate0c **C1b**：`gate0c_sandbox.rs`（userns + seccomp-bpf）+ `create_sandbox` 改接 + 语义树 dump 钩子 | `../gate0c/c1b/c1b.patch` |
 | 5 | `32a09231c` | gate0c **C3**：content 进程死后忘掉死 `EventLoop`（`process_manager` 打 `ScriptEventLoopId` 标签 + `handle_process_removed`）+ `handle_send_error` 忽略死 loop 的管线（不再盖崩溃页） | `../gate0c/c3/c3.patch` |
+| 6 | `e87edf145` | gate0c **C4**：预热备用池 `standby_event_loops`（`EventLoop::spawn` + `about:blank` pipeline，`GATE0C_C4_STANDBY`）+ `get_or_create_event_loop_for_new_pipeline` 取备用 loop | `../gate0c/c4/c4.patch` |
 
 前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）。
 
@@ -33,6 +34,7 @@ cd servo
 git am < 0001-...patch  &&  git am < 0002-...patch  &&  git am < 0003-...patch
 git apply < ../gate0c/c1b/c1b.patch        # 只在需要 C1b 时（Linux 侧）
 git am < ../gate0c/c3/c3.patch             # C3 崩溃轮换（在 C1b 之上）
+git am < ../gate0c/c4/c4.patch             # C4 预热备用池（在 C3 之上）
 # webrender：
 #   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
 #   [patch.crates-io] webrender = { path = "../webrender-patch" }

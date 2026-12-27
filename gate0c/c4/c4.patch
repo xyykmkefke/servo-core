@@ -1,0 +1,137 @@
+From e87edf145989560cb9daa52e3077c9154ba37579 Mon Sep 17 00:00:00 2001
+From: gate0c-probe <gate0c@local>
+Date: Mon, 28 Dec 2026 01:15:38 +0800
+Subject: [PATCH] gate0c C4: pre-warmed standby EventLoop pool
+ (GATE0C_C4_STANDBY) taken over by the next navigation
+
+---
+ components/constellation/constellation.rs | 85 +++++++++++++++++++++++
+ 1 file changed, 85 insertions(+)
+
+diff --git a/components/constellation/constellation.rs b/components/constellation/constellation.rs
+index c150b1b06..b2ac7d23c 100644
+--- a/components/constellation/constellation.rs
++++ b/components/constellation/constellation.rs
+@@ -326,6 +326,12 @@ pub struct Constellation<STF, SWF> {
+     #[cfg(feature = "multiprocess")]
+     dead_event_loops: HashSet<ScriptEventLoopId>,
+ 
++    /// Gate 0c C4: pre-warmed standby content processes. Each entry is a spawned [`EventLoop`]
++    /// with an `about:blank` pipeline loaded, ready to take over the next navigation instead of
++    /// spawning a cold content process.
++    #[cfg(feature = "multiprocess")]
++    standby_event_loops: Vec<Rc<EventLoop>>,
++
+     /// An IPC channel for script threads to send messages to the constellation.
+     /// This is the script threads' view of `script_receiver`.
+     pub(crate) script_sender: GenericSender<(WebViewId, PipelineId, ScriptToConstellationMessage)>,
+@@ -774,6 +780,8 @@ where
+                     process_manager: crate::process_manager::ProcessManager::new(state.mem_profiler_chan),
+                     #[cfg(feature = "multiprocess")]
+                     dead_event_loops: Default::default(),
++                    #[cfg(feature = "multiprocess")]
++                    standby_event_loops: Default::default(),
+                     async_runtime: state.async_runtime,
+                     event_loop_join_handles: Default::default(),
+                     privileged_urls: state.privileged_urls,
+@@ -986,6 +994,18 @@ where
+             return Ok(event_loop);
+         }
+ 
++        // Gate 0c C4: hand out a pre-warmed standby content process if the pool has one.
++        if let Some(event_loop) = self.standby_event_loops.pop() {
++            if let Some(registered_domain_name) = registered_domain_name {
++                self.set_event_loop(&event_loop, registered_domain_name, &webview_id);
++            }
++            eprintln!(
++                "[c4] took a standby EventLoop for {webview_id:?} (pool left: {})",
++                self.standby_event_loops.len()
++            );
++            return Ok(event_loop);
++        }
++
+         let event_loop = EventLoop::spawn(self, is_private)?;
+         if let Some(registered_domain_name) = registered_domain_name {
+             self.set_event_loop(&event_loop, registered_domain_name, &webview_id);
+@@ -993,6 +1013,67 @@ where
+         Ok(event_loop)
+     }
+ 
++    /// Gate 0c C4: spawn a pre-warmed standby content process (an [`EventLoop`]) and load an
++    /// `about:blank` pipeline into it. Only active when `GATE0C_C4_STANDBY` is set in the
++    /// environment. The pool is kept at one entry.
++    #[cfg(feature = "multiprocess")]
++    fn maybe_prewarm_standby_event_loop(
++        &mut self,
++        webview_id: WebViewId,
++        viewport_details: ViewportDetails,
++    ) {
++        if std::env::var_os("GATE0C_C4_STANDBY").is_none() || !self.standby_event_loops.is_empty() {
++            return;
++        }
++        eprintln!("[c4] maybe_prewarm enter webview={webview_id:?}");
++
++        let (webview_state, webview_hidden, user_content_manager_id) = {
++            let Some(webview) = self.webviews.get(&webview_id) else {
++                return;
++            };
++            (
++                webview.state(),
++                webview.hidden(),
++                webview.user_content_manager_id,
++            )
++        };
++
++        eprintln!("[c4] got webview state, spawning standby EventLoop");
++        let event_loop = match EventLoop::spawn(self, false) {
++            Ok(event_loop) => event_loop,
++            Err(error) => {
++                eprintln!("[c4] could not spawn standby EventLoop: {error}");
++                return;
++            },
++        };
++        eprintln!("[c4] standby EventLoop spawned");
++
++        let new_pipeline_id = PipelineId::new();
++        let load_data = LoadData::new_for_new_unrelated_webview(
++            ServoUrl::parse("about:blank").expect("about:blank is a valid URL"),
++        );
++        let info = NewPipelineInfo {
++            webview_state,
++            parent_info: None,
++            new_pipeline_id,
++            browsing_context_id: BrowsingContextId::new(),
++            opener: None,
++            load_data,
++            viewport_details,
++            user_content_manager_id,
++            target_snapshot_params: TargetSnapshotParams::default(),
++            frame_name: None,
++        };
++        match Pipeline::spawn(info, event_loop.clone(), self, webview_hidden) {
++            Ok(pipeline) => {
++                self.pipelines.insert(new_pipeline_id, pipeline);
++                self.standby_event_loops.push(event_loop);
++                eprintln!("[c4] pre-warmed a standby EventLoop (about:blank pipeline {new_pipeline_id:?}), pool={}", self.standby_event_loops.len());
++            },
++            Err(error) => eprintln!("[c4] standby SpawnPipeline failed: {error}"),
++        }
++    }
++
+     /// Helper function for creating a pipeline
+     #[expect(clippy::too_many_arguments)]
+     fn new_pipeline(
+@@ -1059,6 +1140,10 @@ where
+ 
+         assert!(!self.pipelines.contains_key(&new_pipeline_id));
+         self.pipelines.insert(new_pipeline_id, pipeline);
++
++        // Gate 0c C4: keep one pre-warmed standby content process around for the next navigation.
++        #[cfg(feature = "multiprocess")]
++        self.maybe_prewarm_standby_event_loop(webview_id, initial_viewport_details);
+     }
+ 
+     /// Get an iterator for the fully active browsing contexts in a subtree.
+-- 
+2.43.0
+

@@ -1,0 +1,38 @@
+MAIN=31200 alive=yes kids=[31244 31245]
+prewarm lines: 1  took lines: 0
+SID=d7259c32-b691-4c70-954e-19fee6d703fa
+title(init)=C4-0
+init ACTIVE=31244 STBY=31245
+round 1: killed=31244 stby_was=31245 rc=0 http=200 ms=52 title_ok=1 kids=[31245 31307] sem=20 bytes=148 main=1
+round 2: killed=31245 stby_was=31307 rc=0 http=200 ms=44 title_ok=1 kids=[31307 31350] sem=11 bytes=198 main=1
+round 3: killed=31307 stby_was=31350 rc=0 http=200 ms=54 title_ok=1 kids=[31350 31392] sem=20 bytes=248 main=1
+round 4: killed=31350 stby_was=31392 rc=0 http=200 ms=46 title_ok=1 kids=[31392 31434] sem=11 bytes=298 main=1
+round 5: killed=31392 stby_was=31434 rc=0 http=200 ms=50 title_ok=1 kids=[31434 31476] sem=11 bytes=348 main=1
+round 6: killed=31434 stby_was=31476 rc=0 http=200 ms=49 title_ok=1 kids=[31476 31518] sem=11 bytes=398 main=1
+round 7: killed=31476 stby_was=31518 rc=0 http=200 ms=52 title_ok=1 kids=[31518 31560] sem=20 bytes=448 main=1
+round 8: killed=31518 stby_was=31560 rc=0 http=200 ms=43 title_ok=1 kids=[31560 31602] sem=11 bytes=498 main=1
+round 9: killed=31560 stby_was=31602 rc=0 http=200 ms=62 title_ok=1 kids=[31602 31644] sem=11 bytes=548 main=1
+round 10: killed=31602 stby_was=31644 rc=0 http=200 ms=47 title_ok=1 kids=[31644 31686] sem=11 bytes=600 main=1
+round 11: killed=31644 stby_was=31686 rc=0 http=200 ms=46 title_ok=1 kids=[31686 31728] sem=20 bytes=650 main=1
+round 12: killed=31686 stby_was=31728 rc=0 http=200 ms=49 title_ok=1 kids=[31728 31770] sem=11 bytes=700 main=1
+round 13: killed=31728 stby_was=31770 rc=0 http=200 ms=57 title_ok=1 kids=[31770 31812] sem=20 bytes=750 main=1
+round 14: killed=31770 stby_was=31812 rc=0 http=200 ms=56 title_ok=1 kids=[31812 31854] sem=11 bytes=800 main=1
+round 15: killed=31812 stby_was=31854 rc=0 http=200 ms=61 title_ok=1 kids=[31854 31896] sem=11 bytes=850 main=1
+round 16: killed=31854 stby_was=31896 rc=0 http=200 ms=44 title_ok=1 kids=[31896 31938] sem=11 bytes=900 main=1
+round 17: killed=31896 stby_was=31938 rc=0 http=200 ms=45 title_ok=1 kids=[31938 31980] sem=11 bytes=950 main=1
+round 18: killed=31938 stby_was=31980 rc=0 http=200 ms=92 title_ok=1 kids=[31980 32022] sem=20 bytes=1000 main=1
+round 19: killed=31980 stby_was=32022 rc=0 http=200 ms=79 title_ok=1 kids=[32022 32064] sem=20 bytes=1050 main=1
+round 20: killed=32022 stby_was=32064 rc=0 http=200 ms=80 title_ok=1 kids=[32064 32106] sem=20 bytes=1100 main=1
+--- summary:
+c4 lines: prewarmed=21 took=20
+final main alive=yes
+--- ms:
+n=20 min=43 p50=50 p95=80 max=92
+--- title_ok:
+     20 1
+--- main.log err/panic:
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,52): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,55): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T17:15:21Z ERROR servo_constellation::constellation] Error sending message to (1,58): SerializationError("Error in IO: Broken pipe (os error 32).")
