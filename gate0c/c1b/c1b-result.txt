@@ -1,0 +1,3 @@
+9:[gate0c-sandbox] pre-unshare uid=0 euid=0 egid=0
+10:[gate0c-sandbox] setgroups=deny ok
+11:[gate0c-sandbox] pid=23918 Seccomp:=2 mount=(-1,1) ptrace=(-1,1)

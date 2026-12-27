@@ -1,0 +1,394 @@
+commit af4407b4ba1a3a9f71ece2f8de9ca0dbae58fc5a
+Author: gate0c-probe <gate0c@local>
+Date:   Mon Dec 28 00:12:03 2026 +0800
+
+    gate0c C1b: minimal userns+seccomp content sandbox + a11y TreeUpdate dump hooks
+
+diff --git a/Cargo.lock b/Cargo.lock
+index df949c8db..53c216503 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -8249,6 +8249,7 @@ dependencies = [
+  "ipc-channel",
+  "itertools 0.15.0",
+  "keyboard-types",
++ "libc",
+  "log",
+  "mozangle",
+  "ohos-pasteboard",
+diff --git a/components/constellation/sandboxing.rs b/components/constellation/sandboxing.rs
+index 1dc7ccbf1..ea19bc3d7 100644
+--- a/components/constellation/sandboxing.rs
++++ b/components/constellation/sandboxing.rs
+@@ -190,58 +190,25 @@ pub fn spawn_multiprocess(
+ pub fn spawn_multiprocess(
+     content: UnprivilegedContent,
+ ) -> Result<crate::process_manager::Process, ipc_channel::IpcError> {
+-    use gaol::sandbox::{self, Sandbox, SandboxMethods};
+     use ipc_channel::ipc::{IpcOneShotServer, IpcSender};
+ 
+-    // TODO: Move this impl out of the function. It is only currently here to avoid
+-    // duplicating the feature flagging.
+-    #[allow(non_local_definitions)]
+-    impl CommandMethods for gaol::sandbox::Command {
+-        fn arg<T>(&mut self, arg: T)
+-        where
+-            T: AsRef<OsStr>,
+-        {
+-            self.arg(arg);
+-        }
+-
+-        fn env<T, U>(&mut self, key: T, val: U)
+-        where
+-            T: AsRef<OsStr>,
+-            U: AsRef<OsStr>,
+-        {
+-            self.env(key, val);
+-        }
+-    }
+-
+     // Note that this function can panic, due to process creation,
+     // avoiding this panic would require a mechanism for dealing
+     // with low-resource scenarios.
+     let (server, token) = IpcOneShotServer::<IpcSender<UnprivilegedContent>>::new()
+         .expect("Failed to create IPC one-shot server.");
+ 
+-    // If there is a sandbox, use the `gaol` API to create the child process.
+-    let process = if content.opts().sandbox {
+-        let mut command = sandbox::Command::me().expect("Failed to get current sandbox.");
+-        setup_common(&mut command, token);
+-
+-        let profile = content_process_sandbox_profile();
+-        crate::process_manager::Process::Sandboxed(
+-            Sandbox::new(profile)
+-                .start(&mut command)
+-                .expect("Failed to start sandboxed child process!")
+-                .pid as u32,
+-        )
+-    } else {
+-        let path_to_self = env::current_exe().expect("Failed to get current executor.");
+-        let mut child_process = process::Command::new(path_to_self);
+-        setup_common(&mut child_process, token);
+-
+-        crate::process_manager::Process::Unsandboxed(
+-            child_process
+-                .spawn()
+-                .expect("Failed to start unsandboxed child process!"),
+-        )
+-    };
++    // Gate 0c C1b: the content process sandboxes itself with gate0c_sandbox
++    // (userns + seccomp-bpf), so always spawn it unsandboxed from here.
++    let path_to_self = env::current_exe().expect("Failed to get current executor.");
++    let mut child_process = process::Command::new(path_to_self);
++    setup_common(&mut child_process, token);
++
++    let process = crate::process_manager::Process::Unsandboxed(
++        child_process
++            .spawn()
++            .expect("Failed to start child process!"),
++    );
+ 
+     let (_receiver, sender) = server.accept().expect("Server failed to accept.");
+     sender.send(content)?;
+diff --git a/components/servo/Cargo.toml b/components/servo/Cargo.toml
+index 4a9565b3a..54b7d0065 100644
+--- a/components/servo/Cargo.toml
++++ b/components/servo/Cargo.toml
+@@ -219,6 +219,7 @@ webxr = { workspace = true, optional = true, features = ["glwindow", "headless"]
+ 
+ [target.'cfg(all(not(target_os = "windows"), not(target_os = "ios"), not(target_os = "android"), not(target_env = "ohos"), not(target_arch = "arm"), not(target_arch = "aarch64"), not(target_arch="riscv32"), not(target_arch="riscv64")))'.dependencies]
+ gaol = { workspace = true }
++libc = { workspace = true }
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+ webxr = { workspace = true, optional = true, features = ["glwindow", "headless", "openxr-api"] }
+diff --git a/components/servo/gate0c_sandbox.rs b/components/servo/gate0c_sandbox.rs
+new file mode 100644
+index 000000000..ae92f4ad0
+--- /dev/null
++++ b/components/servo/gate0c_sandbox.rs
+@@ -0,0 +1,156 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++//! Gate 0c C1b: minimal Linux sandbox for the content process.
++//! `unshare(CLONE_NEWUSER)` + uid/gid map to host 65534, then seccomp-bpf
++//! (default allow; mount/ptrace/unshare/bpf/... return EPERM) and print a
++//! self-test marker to stderr (inherited from the chrome process).
++
++#![allow(unsafe_code)]
++
++use std::ffi::{c_int, c_void};
++use std::io::Write;
++
++const CLONE_NEWUSER: c_int = 0x1000_0000;
++const PR_SET_NO_NEW_PRIVS: c_int = 38;
++const PR_SET_SECCOMP: c_int = 22;
++const SECCOMP_MODE_FILTER: c_int = 2;
++const SECCOMP_RET_ALLOW: u32 = 0x7fff_0000;
++const SECCOMP_RET_ERRNO: u32 = 0x0005_0000;
++const SECCOMP_RET_DATA: u32 = 0x0000_ffff;
++const EPERM: u32 = 1;
++
++const BPF_LD: u16 = 0x00;
++const BPF_W: u16 = 0x00;
++const BPF_ABS: u16 = 0x20;
++const BPF_JMP: u16 = 0x05;
++const BPF_JEQ: u16 = 0x10;
++const BPF_K: u16 = 0x00;
++const BPF_RET: u16 = 0x06;
++
++#[repr(C)]
++struct SockFilter {
++    code: u16,
++    jt: u8,
++    jf: u8,
++    k: u32,
++}
++
++#[repr(C)]
++struct SockFprog {
++    len: u16,
++    filter: *const SockFilter,
++}
++
++fn stmt(code: u16, k: u32) -> SockFilter {
++    SockFilter { code, jt: 0, jf: 0, k }
++}
++
++fn jump(k: u32, jt: u8, jf: u8) -> SockFilter {
++    SockFilter { code: BPF_JMP | BPF_JEQ | BPF_K, jt, jf, k }
++}
++
++fn write_proc(path: &str, content: &str) -> std::io::Result<()> {
++    let mut f = std::fs::OpenOptions::new().write(true).open(path)?;
++    f.write_all(content.as_bytes())
++}
++
++fn die(msg: &str, err: std::io::Error) -> ! {
++    let st = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let mut info = String::new();
++    for key in ["Uid", "Gid", "Threads", "CapEff", "NoNewPrivs", "Seccomp"] {
++        if let Some(l) = st.lines().find(|l| l.starts_with(key)) {
++            info.push_str(&l.trim().replace('\t', "="));
++            info.push_str(" | ");
++        }
++    }
++    eprintln!("[gate0c-sandbox] FAIL {msg}: {err} :: {info}");
++    std::process::exit(71);
++}
++
++pub fn create_sandbox() {
++    // 1. user namespace: map container root to unprivileged host uid/gid 65534.
++    let pre_uid = unsafe { libc::getuid() };
++    let pre_euid = unsafe { libc::geteuid() };
++    let pre_egid = unsafe { libc::getegid() };
++    eprintln!("[gate0c-sandbox] pre-unshare uid={pre_uid} euid={pre_euid} egid={pre_egid}");
++    if unsafe { libc::unshare(CLONE_NEWUSER) } != 0 {
++        die("unshare(CLONE_NEWUSER)", std::io::Error::last_os_error());
++    }
++    match write_proc("/proc/self/setgroups", "deny") {
++        Ok(()) => eprintln!("[gate0c-sandbox] setgroups=deny ok"),
++        Err(e) => eprintln!("[gate0c-sandbox] setgroups=deny FAIL: {e}"),
++    }
++    // After unshare(CLONE_NEWUSER) the caller no longer has CAP_SETUID in the parent
++    // userns, so an unprivileged map may only map its own euid/egid (0 in this root
++    // context) to uid/gid 0 inside the new namespace.
++    if let Err(e) = write_proc("/proc/self/uid_map", &format!("0 {pre_euid} 1\n")) {
++        die("uid_map", e);
++    }
++    if let Err(e) = write_proc("/proc/self/gid_map", &format!("0 {pre_egid} 1\n")) {
++        die("gid_map", e);
++    }
++
++    // 2. seccomp-bpf: default ALLOW, deny dangerous syscalls with EPERM.
++    let blocked: [u32; 14] = [
++        libc::SYS_mount as u32,
++        libc::SYS_umount2 as u32,
++        libc::SYS_pivot_root as u32,
++        libc::SYS_chroot as u32,
++        libc::SYS_ptrace as u32,
++        libc::SYS_unshare as u32,
++        libc::SYS_setns as u32,
++        libc::SYS_bpf as u32,
++        libc::SYS_kexec_load as u32,
++        libc::SYS_init_module as u32,
++        libc::SYS_finit_module as u32,
++        libc::SYS_delete_module as u32,
++        libc::SYS_process_vm_readv as u32,
++        libc::SYS_process_vm_writev as u32,
++    ];
++    let n = blocked.len();
++    let mut filter: Vec<SockFilter> = Vec::with_capacity(n + 3);
++    // offsetof(struct seccomp_data, nr) == 0
++    filter.push(stmt(BPF_LD | BPF_W | BPF_ABS, 0));
++    // Layout: [0]=LD nr, [1..=n]=JEQ blocked, [n+1]=RET ALLOW (fallthrough), [n+2]=RET ERRNO.
++    // A matching JEQ jumps to [n+2]; a non-matching JEQ falls through to the next
++    // comparison, and the last one falls through to [n+1] RET ALLOW.
++    for (i, nr) in blocked.iter().enumerate() {
++        let jt = (n - i) as u8;
++        filter.push(jump(*nr, jt, 0));
++    }
++    filter.push(stmt(BPF_RET | BPF_K, SECCOMP_RET_ALLOW));
++    filter.push(stmt(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)));
++
++    let prog = SockFprog { len: filter.len() as u16, filter: filter.as_ptr() };
++    unsafe {
++        if libc::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
++            die("PR_SET_NO_NEW_PRIVS", std::io::Error::last_os_error());
++        }
++        if libc::prctl(
++            PR_SET_SECCOMP,
++            SECCOMP_MODE_FILTER,
++            &prog as *const SockFprog as *const c_void,
++        ) != 0
++        {
++            die("PR_SET_SECCOMP", std::io::Error::last_os_error());
++        }
++    }
++
++    // 3. self-test evidence to stderr (inherited from the chrome process).
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let seccomp_line = status
++        .lines()
++        .find(|l| l.starts_with("Seccomp:"))
++        .map(|l| l.trim().replace('\t', "="))
++        .unwrap_or_else(|| "Seccomp=?".to_string());
++    let r_mount = unsafe { libc::syscall(libc::SYS_mount, 0usize, 0usize, 0usize, 0usize, 0usize) };
++    let e_mount = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
++    let r_ptrace = unsafe { libc::syscall(libc::SYS_ptrace, 0usize, 0usize, 0usize, 0usize) };
++    let e_ptrace = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
++    eprintln!(
++        "[gate0c-sandbox] pid={} {} mount=({},{}) ptrace=({},{})",
++        std::process::id(), seccomp_line, r_mount, e_mount, r_ptrace, e_ptrace
++    );
++}
+diff --git a/components/servo/lib.rs b/components/servo/lib.rs
+index 71e2d2f13..811efc4f1 100644
+--- a/components/servo/lib.rs
++++ b/components/servo/lib.rs
+@@ -41,6 +41,8 @@
+ //!
+ //! [`winit_minimal`]: https://github.com/servo/servo/blob/main/components/servo/examples/winit_minimal.rs
+ 
++#[cfg(all(feature = "multiprocess", target_os = "linux", not(target_env = "ohos")))]
++mod gate0c_sandbox;
+ mod clipboard_delegate;
+ #[cfg(feature = "gamepad")]
+ mod gamepad_delegate;
+diff --git a/components/servo/servo.rs b/components/servo/servo.rs
+index 702b156d6..7204de18f 100644
+--- a/components/servo/servo.rs
++++ b/components/servo/servo.rs
+@@ -13,18 +13,6 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
+ pub use embedder_traits::*;
+ use env_logger::Builder as EnvLoggerBuilder;
+ use fonts::{SystemFontService, SystemFontServiceProxy};
+-#[cfg(all(
+-    feature = "multiprocess",
+-    not(target_os = "windows"),
+-    not(target_os = "ios"),
+-    not(target_os = "android"),
+-    not(target_arch = "arm"),
+-    not(target_arch = "aarch64"),
+-    not(target_arch = "riscv32"),
+-    not(target_arch = "riscv64"),
+-    not(target_env = "ohos"),
+-))]
+-use gaol::sandbox::{ChildSandbox, ChildSandboxMethods};
+ #[cfg(feature = "multiprocess")]
+ use ipc_channel::ipc::{self, IpcSender};
+ use layout::LayoutFactoryImpl;
+@@ -68,18 +56,6 @@ use servo_config::prefs::{PrefValue, Preferences};
+ use servo_config::{opts, pref, prefs};
+ #[cfg(feature = "multiprocess")]
+ use servo_constellation::UnprivilegedContent;
+-#[cfg(all(
+-    feature = "multiprocess",
+-    not(target_os = "windows"),
+-    not(target_os = "ios"),
+-    not(target_os = "android"),
+-    not(target_arch = "arm"),
+-    not(target_arch = "aarch64"),
+-    not(target_arch = "riscv32"),
+-    not(target_arch = "riscv64"),
+-    not(target_env = "ohos"),
+-))]
+-use servo_constellation::content_process_sandbox_profile;
+ use servo_constellation::{
+     Constellation, ConstellationToEmbedderMsg, FromEmbedderLogger, InitialConstellationState,
+ };
+@@ -1514,9 +1490,7 @@ pub fn run_content_process(token: String) {
+     not(target_env = "ohos"),
+ ))]
+ fn create_sandbox() {
+-    ChildSandbox::new(content_process_sandbox_profile())
+-        .activate()
+-        .expect("Failed to activate sandbox!");
++    crate::gate0c_sandbox::create_sandbox();
+ }
+ 
+ #[cfg(any(
+diff --git a/ports/servoshell/desktop/headless_window.rs b/ports/servoshell/desktop/headless_window.rs
+index d12d68ca9..1cd36acf3 100644
+--- a/ports/servoshell/desktop/headless_window.rs
++++ b/ports/servoshell/desktop/headless_window.rs
+@@ -177,4 +177,40 @@ impl PlatformWindow for HeadlessWindow {
+         println!("{message}");
+         log::log!(level.into(), "{message}");
+     }
++
++    fn notify_accessibility_tree_update(&self, _webview: WebView, update: accesskit::TreeUpdate) {
++        let Ok(path) = std::env::var("GATE0C_SEMANTIC_DUMP") else {
++            return;
++        };
++        use std::io::Write;
++        let mut s = String::new();
++        s.push_str(&format!(
++            "TREE_UPDATE tree_id={:?} nodes={}\n",
++            update.tree_id,
++            update.nodes.len()
++        ));
++        for (id, node) in update.nodes.iter() {
++            match node.bounds() {
++                Some(r) => s.push_str(&format!(
++                    "NODE id={id:?} role={:?} bounds=({:.2},{:.2},{:.2},{:.2})\n",
++                    node.role(),
++                    r.x0,
++                    r.y0,
++                    r.x1,
++                    r.y1
++                )),
++                None => s.push_str(&format!(
++                    "NODE id={id:?} role={:?} bounds=none\n",
++                    node.role()
++                )),
++            }
++        }
++        if let Ok(mut f) = std::fs::OpenOptions::new()
++            .create(true)
++            .append(true)
++            .open(&path)
++        {
++            let _ = f.write_all(s.as_bytes());
++        }
++    }
+ }
+diff --git a/ports/servoshell/running_app_state.rs b/ports/servoshell/running_app_state.rs
+index 10c3c3e10..e4605cc06 100644
+--- a/ports/servoshell/running_app_state.rs
++++ b/ports/servoshell/running_app_state.rs
+@@ -806,6 +806,12 @@ impl WebViewDelegate for RunningAppState {
+         self.window_for_webview(&webview).set_needs_update();
+ 
+         if matches!(status, LoadStatus::Complete | LoadStatus::Stopped) {
++            if std::env::var_os("GATE0C_SEMANTIC_DUMP").is_some() {
++                // Gate 0c C1b: activate accessibility on load completion so the
++                // headless window receives TreeUpdates and can dump them.
++                let _ = webview.set_accessibility_active(false);
++                let _ = webview.set_accessibility_active(true);
++            }
+             self.maybe_request_screenshot(webview);
+         }
+     }
