@@ -1,0 +1,216 @@
+diff --git a/src/device/gl.rs b/src/device/gl.rs
+index a8d0550..c4d06d9 100644
+--- a/src/device/gl.rs
++++ b/src/device/gl.rs
+@@ -3384,6 +3384,26 @@ impl Device {
+     ) {
+         self.bind_texture(DEFAULT_TEXTURE, texture, Swizzle::default());
+         let desc = self.gl_describe_format(texture.format);
++        let data = texels_to_u8_slice(pixels);
++        if crate::gate0a_counters::is_vertex_data_texture(texture.format) {
++            crate::gate0a_counters::VERTEX_DATA_UPLOAD_COUNT
++                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            crate::gate0a_counters::VERTEX_DATA_UPLOAD_BYTES
++                .fetch_add(data.len() as u64, std::sync::atomic::Ordering::Relaxed);
++        } else {
++            crate::gate0a_counters::TEXTURE_UPLOAD_COUNT
++                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            crate::gate0a_counters::TEXTURE_UPLOAD_BYTES
++                .fetch_add(data.len() as u64, std::sync::atomic::Ordering::Relaxed);
++        }
++        if std::env::var_os("GATE0A_DEBUG_UPLOADS").is_some() {
++            eprintln!(
++                "[gate0a][upload-immediate] size={:?} fmt={:?} bytes={}",
++                texture.size,
++                texture.format,
++                data.len()
++            );
++        }
+         self.gl.tex_sub_image_2d(
+             texture.target,
+             0,
+@@ -3393,7 +3413,7 @@ impl Device {
+             texture.size.height as gl::GLint,
+             desc.external,
+             desc.pixel_type,
+-            texels_to_u8_slice(pixels),
++            data,
+         );
+     }
+ 
+@@ -3736,6 +3756,7 @@ impl Device {
+     }
+ 
+     pub fn draw_triangles_u16(&mut self, first_vertex: i32, index_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -3759,6 +3780,7 @@ impl Device {
+     }
+ 
+     pub fn draw_triangles_u32(&mut self, first_vertex: i32, index_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -3782,6 +3804,7 @@ impl Device {
+     }
+ 
+     pub fn draw_nonindexed_points(&mut self, first_vertex: i32, vertex_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -3800,6 +3823,7 @@ impl Device {
+     }
+ 
+     pub fn draw_nonindexed_lines(&mut self, first_vertex: i32, vertex_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -3818,6 +3842,7 @@ impl Device {
+     }
+ 
+     pub fn draw_indexed_triangles(&mut self, index_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -3841,6 +3866,7 @@ impl Device {
+     }
+ 
+     pub fn draw_indexed_triangles_instanced_u16(&mut self, index_count: i32, instance_count: i32) {
++        crate::gate0a_counters::note_gl_draw_call();
+         debug_assert!(self.inside_frame);
+         #[cfg(debug_assertions)]
+         debug_assert!(self.shader_is_ready);
+@@ -4885,6 +4911,27 @@ impl<'a> TextureUploader<'a> {
+ 
+         let pos = chunk.rect.min;
+         let size = chunk.rect.size();
++        let bytes = size.width as u64 * size.height as u64 * bpp as u64;
++        if crate::gate0a_counters::is_vertex_data_texture(chunk.texture.format) {
++            crate::gate0a_counters::VERTEX_DATA_UPLOAD_COUNT
++                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            crate::gate0a_counters::VERTEX_DATA_UPLOAD_BYTES
++                .fetch_add(bytes, std::sync::atomic::Ordering::Relaxed);
++        } else {
++            crate::gate0a_counters::TEXTURE_UPLOAD_COUNT
++                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            crate::gate0a_counters::TEXTURE_UPLOAD_BYTES
++                .fetch_add(bytes, std::sync::atomic::Ordering::Relaxed);
++        }
++        if std::env::var_os("GATE0A_DEBUG_UPLOADS").is_some() {
++            eprintln!(
++                "[gate0a][upload-pbo] texture={:?} rect={:?} fmt={:?} bytes={}",
++                chunk.texture.size,
++                size,
++                chunk.texture.format,
++                bytes
++            );
++        }
+ 
+         match chunk.texture.target {
+             gl::TEXTURE_2D | gl::TEXTURE_RECTANGLE | gl::TEXTURE_EXTERNAL_OES => {
+diff --git a/src/lib.rs b/src/lib.rs
+index 4467e17..005b473 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -150,6 +150,67 @@ pub mod intern;
+ ///
+ pub mod render_api;
+ 
++/// Gate 0a P6 计数埋点（fork 最小路径验证）。
++pub mod gate0a_counters {
++    use std::sync::atomic::{AtomicU64, Ordering};
++
++    pub static GLYPH_ATLAS_ALLOC: AtomicU64 = AtomicU64::new(0);
++    /// 纹理缓存上传（字形图集 + 图片缓存），不含每帧 instance/vertex 数据纹理。
++    pub static TEXTURE_UPLOAD_COUNT: AtomicU64 = AtomicU64::new(0);
++    pub static TEXTURE_UPLOAD_BYTES: AtomicU64 = AtomicU64::new(0);
++    /// 每帧 VertexDataTexture（instance/vertex 数据）上传，单独计量以便对照。
++    pub static VERTEX_DATA_UPLOAD_COUNT: AtomicU64 = AtomicU64::new(0);
++    pub static VERTEX_DATA_UPLOAD_BYTES: AtomicU64 = AtomicU64::new(0);
++    /// Gate 0b B2：WebRender `Renderer::render` 调用次数与 GL draw 调用次数。
++    pub static RENDER_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
++    pub static GL_DRAW_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
++
++    #[inline]
++    pub fn note_gl_draw_call() {
++        GL_DRAW_CALL_COUNT.fetch_add(1, Ordering::Relaxed);
++    }
++
++    pub fn draw_snapshot() -> (u64, u64) {
++        (
++            RENDER_CALL_COUNT.load(Ordering::Relaxed),
++            GL_DRAW_CALL_COUNT.load(Ordering::Relaxed),
++        )
++    }
++
++    #[inline]
++    pub fn is_vertex_data_texture(format: crate::api::ImageFormat) -> bool {
++        matches!(
++            format,
++            crate::api::ImageFormat::RGBAF32 | crate::api::ImageFormat::RGBAI32
++        )
++    }
++
++    pub fn snapshot() -> (u64, u64, u64) {
++        (
++            GLYPH_ATLAS_ALLOC.load(Ordering::Relaxed),
++            TEXTURE_UPLOAD_COUNT.load(Ordering::Relaxed),
++            TEXTURE_UPLOAD_BYTES.load(Ordering::Relaxed),
++        )
++    }
++
++    pub fn reset() {
++        GLYPH_ATLAS_ALLOC.store(0, Ordering::Relaxed);
++        TEXTURE_UPLOAD_COUNT.store(0, Ordering::Relaxed);
++        TEXTURE_UPLOAD_BYTES.store(0, Ordering::Relaxed);
++        VERTEX_DATA_UPLOAD_COUNT.store(0, Ordering::Relaxed);
++        VERTEX_DATA_UPLOAD_BYTES.store(0, Ordering::Relaxed);
++        RENDER_CALL_COUNT.store(0, Ordering::Relaxed);
++        GL_DRAW_CALL_COUNT.store(0, Ordering::Relaxed);
++    }
++
++    pub fn vertex_data_snapshot() -> (u64, u64) {
++        (
++            VERTEX_DATA_UPLOAD_COUNT.load(Ordering::Relaxed),
++            VERTEX_DATA_UPLOAD_BYTES.load(Ordering::Relaxed),
++        )
++    }
++}
++
+ pub mod shader_source {
+     include!(concat!(env!("OUT_DIR"), "/shaders.rs"));
+ }
+diff --git a/src/renderer/mod.rs b/src/renderer/mod.rs
+index 7e54ba0..381d8d2 100644
+--- a/src/renderer/mod.rs
++++ b/src/renderer/mod.rs
+@@ -1329,6 +1329,8 @@ impl Renderer {
+         device_size: DeviceIntSize,
+         buffer_age: usize,
+     ) -> Result<RenderResults, Vec<RendererError>> {
++        crate::gate0a_counters::RENDER_CALL_COUNT
++            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         self.device_size = Some(device_size);
+ 
+         // TODO(gw): We want to make the active document that is
+diff --git a/src/texture_cache.rs b/src/texture_cache.rs
+index e14c26b..04c0bbb 100644
+--- a/src/texture_cache.rs
++++ b/src/texture_cache.rs
+@@ -1324,6 +1324,10 @@ impl TextureCache {
+             &mut |size, parameters| {
+                 let texture_id = *next_id;
+                 next_id.0 += 1;
++                if params.shader == TargetShader::Text {
++                    crate::gate0a_counters::GLYPH_ATLAS_ALLOC
++                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                }
+                 pending_updates.push_alloc(
+                     texture_id,
+                     TextureCacheAllocInfo {

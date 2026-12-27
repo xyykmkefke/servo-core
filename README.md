@@ -18,6 +18,7 @@ gate0a/probe-servo-run/        # A0/A1/P2/P3/P4/P8 探针：servo 0.9.0 + winit_
 gate0b/探针清单.md               # Gate 0b 探针（B0–B4：0px 几何等价 / DisplayList 截断 / SHM 令牌双缓冲 + 违约写槽）—— 已通过
 gate0c/探针清单.md               # Gate 0c 探针（C0–C4：Linux/macOS 沙箱 + 250ms 热轮换）—— 进行中
 gate0c/c1a/ gate0c/c1b/ gate0c/mock/   # 0c 实测证据（C1a 原语、C1b 真 Servo 子进程沙箱 + 补丁、C3a/C4a mock）
+fork/                         # fork 补丁存档：v0.9.0 + gate0a-p6p7 四个补丁（0001–0003 + c1b.patch）+ webrender 计数 wr.diff
 crates/zenith-constellation/   # 调度中心：信任域(ScriptEventLoop)隔离 / 预热池 / 崩溃恢复 / EvictedSessionRecord
 crates/zenith-render/          # 无窗口 surfman::Device / AdaptiveRenderingContext / RefreshDriver 接驳
 crates/zenith-ipc/             # 双缓冲 SHM（memfd 双映射 + rkyv::access）/ UDS JSON-RPC 2.0 / Spool 写入器

@@ -1,0 +1,155 @@
+From de76d9c7302a2a6eda2c389649f4ff71fbd48b69 Mon Sep 17 00:00:00 2001
+From: 2024903709 Deckard <xyy20060823@qq.com>
+Date: Sun, 27 Dec 2026 15:06:11 +0800
+Subject: [PATCH 1/3] =?UTF-8?q?gate0a:=20P6=20WebRender=20=E8=AE=A1?=
+ =?UTF-8?q?=E6=95=B0=E8=A1=A5=E4=B8=81=20+=20P7=20WebView::set=5Frendering?=
+ =?UTF-8?q?=5Fcontext=EF=BC=8CWindows=20=E9=80=82=E9=85=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .cargo/config.toml           |  7 ++++---
+ Cargo.lock                   |  2 --
+ Cargo.toml                   |  2 ++
+ components/paint/paint.rs    | 27 +++++++++++++++++++++++++++
+ components/servo/webview.rs  | 16 ++++++++++++++++
+ components/shared/base/id.rs |  5 +++++
+ 6 files changed, 54 insertions(+), 5 deletions(-)
+
+diff --git a/.cargo/config.toml b/.cargo/config.toml
+index 4d67bab38..a27e34810 100644
+--- a/.cargo/config.toml
++++ b/.cargo/config.toml
+@@ -13,8 +13,9 @@ linker = "i686-linux-android30-clang"
+ [target.x86_64-linux-android]
+ linker = "x86_64-linux-android30-clang"
+ 
++# Gate 0a fork: 本机 VS BuildTools 无 lld-link.exe，改用 MSVC link.exe
+ [target.x86_64-pc-windows-msvc]
+-linker = "lld-link.exe"
++# linker = "lld-link.exe"
+ 
+ [target.x86_64-uwp-windows-msvc]
+ linker = "lld-link.exe"
+@@ -49,8 +50,8 @@ SERVO_STYLE_THREAD_STACK_SIZE_KB = "8192"
+ AARCH64_UNKNOWN_LINUX_GNU_JEMALLOC_SYS_WITH_LG_PAGE = "16"
+ # mozjs builds with clang by default on Windows, so ensure that Windows builds use clang
+ # when building all C++ code.
+-CC_x86_64_pc_windows_msvc = "clang-cl.exe"
+-CXX_x86_64_pc_windows_msvc = "clang-cl.exe"
++# CC_x86_64_pc_windows_msvc = "clang-cl.exe"
++# CXX_x86_64_pc_windows_msvc = "clang-cl.exe"
+ CC_aarch64_pc_windows_msvc = "clang-cl.exe"
+ CXX_aarch64_pc_windows_msvc = "clang-cl.exe"
+ 
+diff --git a/Cargo.lock b/Cargo.lock
+index 3c6efb3b3..df949c8db 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -12116,8 +12116,6 @@ dependencies = [
+ [[package]]
+ name = "webrender"
+ version = "0.70.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b90e7e9f5be8b8e81a292dc5617bcb06661f5b110891499ff793ca55e364e0ca"
+ dependencies = [
+  "allocator-api2",
+  "bincode",
+diff --git a/Cargo.toml b/Cargo.toml
+index c4ef675a4..ef1f0e25a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -463,6 +463,8 @@ lto = "thin"
+ codegen-units = 1
+ 
+ [patch.crates-io]
++# Gate 0a P6：本地计数补丁（glyph_atlas_alloc / texture_upload_count / texture_upload_bytes）
++webrender = { path = "../webrender-patch" }
+ # If you need to temporarily test Servo with a local fork of some upstream
+ # crate, add that here. Use the form:
+ #
+diff --git a/components/paint/paint.rs b/components/paint/paint.rs
+index d8c298c7c..d339100fe 100644
+--- a/components/paint/paint.rs
++++ b/components/paint/paint.rs
+@@ -299,6 +299,33 @@ impl Paint {
+         painter_id
+     }
+ 
++    /// Gate 0a P7：就地替换既有 Painter 的 RenderingContext，保留 WebRender 字形/纹理缓存。
++    /// 返回旧的 RenderingContext，便于调用方在切换后仍持有句柄做像素/计数对比。
++    pub fn replace_rendering_context(
++        &mut self,
++        painter_id: PainterId,
++        rendering_context: Rc<dyn RenderingContext>,
++    ) -> Rc<dyn RenderingContext> {
++        let old = {
++            let mut painter = self.painter_mut(painter_id);
++            std::mem::replace(&mut painter.rendering_context, rendering_context.clone())
++        };
++        if let (Some(connection), Some(adapter)) =
++            (rendering_context.connection(), rendering_context.adapter())
++        {
++            self.painter_surfman_details_map.insert(
++                painter_id,
++                PainterSurfmanDetails {
++                    connection,
++                    adapter,
++                },
++            );
++        } else {
++            self.painter_surfman_details_map.remove(painter_id);
++        }
++        old
++    }
++
+     fn remove_painter(&mut self, painter_id: PainterId) {
+         // The shared details map must be removed first in order to avoid the creation of new
+         // devices after `clear_painter_resources` is called.
+diff --git a/components/servo/webview.rs b/components/servo/webview.rs
+index ac17939e8..d82eed735 100644
+--- a/components/servo/webview.rs
++++ b/components/servo/webview.rs
+@@ -329,6 +329,22 @@ impl WebView {
+         self.inner().rendering_context.clone()
+     }
+ 
++    /// Gate 0a P7：就地更换 `WebView` 的 [`RenderingContext`]（后端切换）。
++    /// 复用同一个 Painter / WebRender 文档，因此字形与纹理缓存不重载；返回旧上下文。
++    pub fn set_rendering_context(
++        &self,
++        rendering_context: Rc<dyn RenderingContext>,
++    ) -> Rc<dyn RenderingContext> {
++        let id = self.id();
++        let old = self
++            .inner()
++            .servo
++            .paint_mut()
++            .replace_rendering_context(id.painter_id(), rendering_context.clone());
++        self.0.borrow_mut().rendering_context = rendering_context;
++        old
++    }
++
+     /// Get the load status for the page that is currently loading or loaded in this [`WebView`].
+     ///
+     /// The embedder can use [`WebViewDelegate::notify_load_status_changed`] to subscribe
+diff --git a/components/shared/base/id.rs b/components/shared/base/id.rs
+index aedf90d0f..4d298f25d 100644
+--- a/components/shared/base/id.rs
++++ b/components/shared/base/id.rs
+@@ -370,6 +370,11 @@ impl WebViewId {
+         WebViewId(painter_id, BrowsingContextId::new())
+     }
+ 
++    /// Gate 0a P7：取得该 WebView 所绑定的 Painter（RenderingContext）标识。
++    pub fn painter_id(&self) -> PainterId {
++        self.0
++    }
++
+     pub fn mock_for_testing(browsing_context_id: BrowsingContextId) -> WebViewId {
+         WebViewId(TEST_PAINTER_ID, browsing_context_id)
+     }
+-- 
+2.46.2.windows.1
+

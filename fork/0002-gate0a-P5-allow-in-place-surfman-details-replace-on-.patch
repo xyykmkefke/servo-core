@@ -1,0 +1,44 @@
+From dee1016a3c163965e698f27a9cd5cd23ac10cd66 Mon Sep 17 00:00:00 2001
+From: 2024903709 Deckard <xyy20060823@qq.com>
+Date: Sun, 27 Dec 2026 17:38:34 +0800
+Subject: [PATCH 2/3] gate0a P5: allow in-place surfman details replace on
+ RenderingContext swap
+
+---
+ components/paint/paint.rs      | 2 +-
+ components/shared/paint/lib.rs | 6 ++++++
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/components/paint/paint.rs b/components/paint/paint.rs
+index d339100fe..dc44700b8 100644
+--- a/components/paint/paint.rs
++++ b/components/paint/paint.rs
+@@ -313,7 +313,7 @@ impl Paint {
+         if let (Some(connection), Some(adapter)) =
+             (rendering_context.connection(), rendering_context.adapter())
+         {
+-            self.painter_surfman_details_map.insert(
++            self.painter_surfman_details_map.replace(
+                 painter_id,
+                 PainterSurfmanDetails {
+                     connection,
+diff --git a/components/shared/paint/lib.rs b/components/shared/paint/lib.rs
+index 7f63ee4bf..04ab1d0ab 100644
+--- a/components/shared/paint/lib.rs
++++ b/components/shared/paint/lib.rs
+@@ -538,6 +538,12 @@ impl PainterSurfmanDetailsMap {
+         assert!(existing.is_none())
+     }
+ 
++    /// Gate 0a fork: in-place replacement when a WebView swaps its `RenderingContext`.
++    pub fn replace(&self, painter_id: PainterId, details: PainterSurfmanDetails) {
++        let mut map = self.0.lock().expect("poisoned");
++        map.insert(painter_id, details);
++    }
++
+     pub fn remove(&self, painter_id: PainterId) {
+         let mut map = self.0.lock().expect("poisoned");
+         map.remove(&painter_id);
+-- 
+2.46.2.windows.1
+

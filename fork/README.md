@@ -1,0 +1,39 @@
+# fork 补丁存档（Gate 0a / 0b / 0c 的 fork 改动）
+
+**上游基线**：`servo/servo` tag **`v0.9.0`** → commit `d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`
+**fork 分支**：`gate0a-p6p7`（从 v0.9.0 起 **4 个提交**：Windows 侧 3 个 + WSL 侧 1 个）
+**工作副本（在工作区外，临时目录，随时可能没了）**：
+- Windows：`C:/tmp/g0-fork/servo` → 到 `a0d9025ef`
+- WSL2：`/root/g0c/servo` → 到 `af4407b4b`（多 1 个 C1b 提交）
+
+**为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
+
+## 四个补丁
+
+| # | 提交 | 是什么 | 文件 |
+| --- | --- | --- | --- |
+| 1 | `de76d9c73` | gate0a **P6/P7**：WebRender 计数（glyph atlas alloc / texture upload / render call / gl draw）+ `WebView::set_rendering_context`；接 `[patch.crates-io] webrender = ../webrender-patch` | `0001-gate0a-P6-...patch` |
+| 2 | `dee1016a3` | gate0a **P5**：`PainterSurfmanDetailsMap` 允许在换 RenderingContext 时就地替换 surfman details（保留 `insert` 断言） | `0002-gate0a-P5-...patch` |
+| 3 | `a0d9025ef` | gate0b **B2**：`WebView::set_detached_semantic(bool)` —— Detached 下提交空 DisplayList 并跳过 `renderer.update/clear/render` | `0003-gate0b-B2-...patch` |
+| 4 | `af4407b4b` | gate0c **C1b**：`gate0c_sandbox.rs`（userns + seccomp-bpf）+ `create_sandbox` 改接 + 语义树 dump 钩子 | `../gate0c/c1b/c1b.patch` |
+
+前三个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）。
+
+## webrender 计数补丁（单独）
+
+webrender **不在** `servo/servo` 树内（根 `Cargo.toml` 是 crates.io 的 `webrender 0.70.1`）。计数的改动是把 `webrender-0.70.1` 复制到 `C:/tmp/g0-fork/webrender-patch` 后直接改源码，再经 `[patch.crates-io] webrender = { path = ... }` 接入。
+本目录 **`wr.diff`** 是它相对 crates.io `webrender-0.70.1` 的 diff（4 个文件：`src/device/gl.rs`、`src/lib.rs`、`src/renderer/mod.rs`、`src/texture_cache.rs`），新增 `gate0a_counters`（`GLYPH_ATLAS_ALLOC` / `TEXTURE_UPLOAD_COUNT|BYTES` / `VERTEX_DATA_UPLOAD_*` / `RENDER_CALL_COUNT` / `GL_DRAW_CALL_COUNT`）。
+
+## 恢复方法（v0.9.0 → 当前 fork 状态）
+
+```text
+git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
+cd servo
+git am < 0001-...patch  &&  git am < 0002-...patch  &&  git am < 0003-...patch
+git apply < ../gate0c/c1b/c1b.patch        # 只在需要 C1b 时（Linux 侧）
+# webrender：
+#   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
+#   [patch.crates-io] webrender = { path = "../webrender-patch" }
+```
+
+（探针 crate `p6p7-probe` / `gate0b-probe` / `gate0b-shm-probe` 仍只在 `C:/tmp/g0-fork/`，没有进库。）
