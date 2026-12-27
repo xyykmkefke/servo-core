@@ -1,0 +1,42 @@
+http pageA=200 pageB=200
+MAIN=28261 alive=yes
+content children: 28305 
+SID=a9425e6b-4512-4d30-8986-ff52e49946ba
+title(after session) = C3-A
+===== round 1 : content pids before = [28305 ]
+  kill -9 28305 -> rc=0
+  main alive after kill = yes
+  nav(pageB.html) http=200 nav_wall_ms=45 title=[C3-B] expect=[C3-B] TITLE_OK
+  content pids after = [28354 ] ROTATED
+  main alive = yes
+===== round 2 : content pids before = [28354 ]
+  kill -9 28354 -> rc=0
+  main alive after kill = yes
+  nav(pageA.html) http=200 nav_wall_ms=43 title=[C3-A] expect=[C3-A] TITLE_OK
+  content pids after = [28402 ] ROTATED
+  main alive = yes
+===== round 3 : content pids before = [28402 ]
+  kill -9 28402 -> rc=0
+  main alive after kill = yes
+  nav(pageB.html) http=200 nav_wall_ms=42 title=[C3-B] expect=[C3-B] TITLE_OK
+  content pids after = [28449 ] ROTATED
+  main alive = yes
+===== round 4 : content pids before = [28449 ]
+  kill -9 28449 -> rc=0
+  main alive after kill = yes
+  nav(pageA.html) http=200 nav_wall_ms=47 title=[C3-A] expect=[C3-A] TITLE_OK
+  content pids after = [28496 ] ROTATED
+  main alive = yes
+===== round 5 : content pids before = [28496 ]
+  kill -9 28496 -> rc=0
+  main alive after kill = yes
+  nav(pageB.html) http=200 nav_wall_ms=44 title=[C3-B] expect=[C3-B] TITLE_OK
+  content pids after = [28543 ] ROTATED
+  main alive = yes
+===== final: main alive=yes
+--- main.log (error lines):
+[2026-12-27T16:52:41Z ERROR servo_constellation::constellation] Error sending message to (1,1): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:52:42Z ERROR servo_constellation::constellation] Error sending message to (1,2): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:52:42Z ERROR servo_constellation::constellation] Error sending message to (1,3): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:52:43Z ERROR servo_constellation::constellation] Error sending message to (1,4): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:52:43Z ERROR servo_constellation::constellation] Error sending message to (1,5): SerializationError("Error in IO: Broken pipe (os error 32).")

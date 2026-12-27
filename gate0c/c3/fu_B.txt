@@ -1,0 +1,16 @@
+[B] SID=1cddb790-7f1c-4bca-8f4a-2634695e40d0 title=C3-A
+[B] content=[25854 ] -> kill -9
+[B] main alive=yes
+nav2 http=200
+wall=72ms
+{"value":null}
+[B] title after = 
+[B] content children now: [25912 ]
+[B] main alive=yes
+[B] log err lines:
+libEGL warning: failed to get driver name for fd -1
+libEGL warning: MESA-LOADER: failed to retrieve device information
+libEGL warning: failed to get driver name for fd -1
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+[2026-12-27T16:43:49Z ERROR servo_constellation::constellation] Error sending message to (1,1): SerializationError("Error in IO: Broken pipe (os error 32).")

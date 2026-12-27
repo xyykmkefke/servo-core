@@ -1,0 +1,12 @@
+[D] SID=50bff7c7-be24-4bca-9ec0-ce7305525a42 title=C3-A
+[D] content=[25608 ] -> kill -9
+[D] main alive=yes
+wait 15s...
+[D] content children now: []
+[D] main alive=yes
+[D] log err lines:
+libEGL warning: failed to get driver name for fd -1
+libEGL warning: MESA-LOADER: failed to retrieve device information
+libEGL warning: failed to get driver name for fd -1
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen

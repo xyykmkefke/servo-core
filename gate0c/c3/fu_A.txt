@@ -1,0 +1,17 @@
+[A] SID=a34d6693-2a78-460e-b57b-ea1f24d590f0 title=C3-A
+[A] content=[25717 ] -> kill -9
+[A] main alive=yes
+refresh http=000
+wall=21740ms
+head: cannot open 'r.out' for reading: No such file or directory
+
+[A] title after = 
+[A] content children now: []
+[A] main alive=yes
+[A] log err lines:
+libEGL warning: failed to get driver name for fd -1
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+[2026-12-27T16:42:59Z ERROR servo_constellation::constellation] Error sending message to (1,1): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:42:59Z ERROR servo_constellation::constellation] Error sending message to (1,1): SerializationError("Error in IO: Broken pipe (os error 32).")
+[2026-12-27T16:42:59Z ERROR servo_constellation::constellation] crash page crashed
