@@ -15,41 +15,60 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: clone servo v0.9.0 + fork patches
+      - name: clone servo v0.9.0 + C1b + C2 patches
         run: |
           set -e
           git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
           cd servo
           git config user.email ci@local
           git config user.name ci
-          git am ../fork/0001-*.patch ../fork/0002-*.patch ../fork/0003-*.patch
           awk '/^diff --git/{f=1} f' ../gate0c/c1b/c1b.patch > /tmp/c1b.diff
-          git apply /tmp/c1b.diff
-          git am ../gate0c/c3/c3.patch
-          git am ../gate0c/c4/c4.patch
-          git log --oneline -8
+          git apply --exclude=Cargo.lock /tmp/c1b.diff
+          git add -A && git commit -q -m "gate0c C1b (Cargo.lock left to cargo)"
+          git am ../gate0c/c2/c2.patch
+          git log --oneline -3
 
       - name: build servoshell (macOS arm64)
         run: |
-          set -e
           cd servo
-          cargo build -p servoshell --no-default-features --features "bundled,harfrust,js_jit,multiprocess" -j 4 2>&1 | tail -30 || true
+          cargo build -p servoshell --no-default-features --features "bundled,harfrust,js_jit,multiprocess" -j 4
           ls -la target/debug/servoshell
 
-      - name: run headless multi-process probe (C1b-like, macOS)
+      - name: run headless multi-process SANDBOXED probe (C2)
+        timeout-minutes: 20
         run: |
-          set -e
           cd servo
           mkdir -p ../out
           export GATE0C_SEMANTIC_DUMP="$PWD/../out/sem.txt"
-          ./target/debug/servoshell -z -M --pref accessibility_enabled=true "data:text/html,<title>c2</title><h1>Gate0c C2 on macOS</h1>" > ../out/run.log 2>&1 &
+          export GATE0C_MACOS_PROBE=1
+          ./target/debug/servoshell -z -M -S --pref accessibility_enabled=true "data:text/html,<title>c2</title><h1>Gate0c C2 on macOS</h1>" > ../out/run.log 2>&1 &
           PID=$!
           sleep 25
+          echo "---- children of $PID:"
+          ps -o pid= -P $PID || true
+          CHILD=$(ps -o pid= -P $PID | head -1 | tr -d ' ')
+          echo "---- out/run.log:"
+          cat ../out/run.log
+          echo "---- sbcheck C helper (sandbox_check on the content pid):"
+          cat > ../out/sbcheck.c <<'C'
+          #include <sandbox.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          extern int sandbox_check(pid_t pid, const char *operation, int type, ...);
+          #define SANDBOX_FILTER_PATH 1
+          int main(int argc, char **argv) {
+              pid_t pid = atoi(argv[1]);
+              for (int i = 2; i < argc; i++) {
+                  int r = sandbox_check(pid, "file-read-data", SANDBOX_FILTER_PATH, argv[i]);
+                  printf("sandbox_check(pid=%d, file-read-data, %s) = %d (%s)\n", pid, argv[i], r, r ? "DENY" : "allow");
+              }
+              return 0;
+          }
+          C
+          cc -o ../out/sbcheck ../out/sbcheck.c 2>/dev/null || true
+          [ -n "$CHILD" ] && ../out/sbcheck "$CHILD" /etc/passwd /etc/hosts /usr/lib/dyld || echo "no child pid"
           kill $PID 2>/dev/null || true
-          sleep 1
-          echo "---- run.log tail ----"
-          tail -40 ../out/run.log || true
-          echo "---- sem.txt (head) ----"
+          echo "---- sem.txt head:"
           head -20 ../out/sem.txt || true
           echo "---- sem NODE lines: $(grep -c '^NODE ' ../out/sem.txt 2>/dev/null || echo 0)"
 
