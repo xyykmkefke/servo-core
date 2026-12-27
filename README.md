@@ -28,7 +28,7 @@ tests/gate0b/                  # SHM 违约子进程用例 + 0px 测量器
 ## 下一步
 
 1. **Gate 0a（两周级）**：无窗口 `surfman::Device` + `WebRender` 上下文存活；关窗后 `semantic.get_tree` 仍能答；重开窗口恢复且纹理/字形缓存零重载。→ 逐项看 [gate0a/探针清单.md](gate0a/探针清单.md)（A0 → A1 → P1 … P8）；全部通过进 0b，任一不过走总书 6.3 退出条件。
-   - **当前**：A0 ☑、A1 ☑、P1 ☑（有条件）、P2 ☑、P3 ◑、P4 ☑；**剩 P5–P8**（P5 用 A1 代、P6/P7 要 fork 埋点/换上下文）。
+   - **当前**：A0 ☑、A1 ☑、P1 ☑（有条件）、P2 ☑、P3 ◑、P4 ☑、P8 ☑（30 min soak 29/29）；**P5 ◑（用 A1 代）、P6/P7 未做 → 要 fork**（WebView 换 RenderingContext / WebRender 计数）。
 2. 0b：SHM 违约用例 + `0px` 测量器（按契约五测量基准）。
 3. 0c：沙箱（Linux x86_64 / macOS arm64） + `250ms` 预热轮换。
 4. 之后：Gate 1。

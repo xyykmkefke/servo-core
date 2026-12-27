@@ -416,16 +416,38 @@ fn main() {
         Err(e) => println!("[P4] connect 失败: {e}"),
     }
 
-    // 5) 60 秒静止（无窗口），量 RSS 起止
+    // 5) 静止（无窗口）soak：默认 60 秒；argv[1] 可给秒数（P8 用 1800）。
+    //    每 60 s 调一次 semantic.get_tree（走同一个本地 socket），看它是不是每次都答、RSS 涨不涨。
+    let soak_secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(60);
     let rss0 = rss_kb();
-    println!("[P4] RSS 起始 = {rss0:?} KB；空转 60 秒…");
+    println!("[P4] RSS 起始 = {rss0:?} KB；空转 {soak_secs} 秒…");
     let t0 = Instant::now();
     let mut last_print = Instant::now();
-    while t0.elapsed() < Duration::from_secs(60) {
+    let mut n_ask = 0u32;
+    let mut ok_ask = 0u32;
+    while t0.elapsed() < Duration::from_secs(soak_secs) {
         servo.spin_event_loop();
         std::thread::sleep(Duration::from_millis(5));
-        if last_print.elapsed() >= Duration::from_secs(15) {
-            println!("[P4]   t={:.0}s RSS={:?} KB", t0.elapsed().as_secs_f64(), rss_kb());
+        if last_print.elapsed() >= Duration::from_secs(60) {
+            let mut good = false;
+            if let Ok(mut s) = TcpStream::connect(addr) {
+                let _ = s.write_all(b"{\"method\":\"semantic.get_tree\",\"id\":9}
+");
+                let mut reader = BufReader::new(s);
+                let mut resp = String::new();
+                if reader.read_line(&mut resp).unwrap_or(0) > 0 && resp.trim() == json.trim() {
+                    good = true;
+                }
+            }
+            n_ask += 1;
+            if good {
+                ok_ask += 1;
+            }
+            println!(
+                "[P4]   t={:.0}s RSS={:?} KB  semantic.get_tree ok={good} ({ok_ask}/{n_ask})",
+                t0.elapsed().as_secs_f64(),
+                rss_kb()
+            );
             last_print = Instant::now();
         }
     }
@@ -437,7 +459,9 @@ fn main() {
     println!("[P4] RSS 起 = {rss0:?} KB，止 = {rss1:?} KB，涨 {growth_mb:.1} MB");
 
     let ok_rss = growth_mb < 20.0;
-    let ok = ok_latency && ok_same && ok_rss;
+    println!("[P4] soak 内 semantic.get_tree 答了 {ok_ask}/{n_ask} 次");
+    let ok_ask_all = n_ask == 0 || ok_ask == n_ask;
+    let ok = ok_latency && ok_same && ok_rss && ok_ask_all;
     println!("P4 {}", if ok { "PASS" } else { "FAIL" });
     std::process::exit(if ok { 0 } else { 1 });
 }
