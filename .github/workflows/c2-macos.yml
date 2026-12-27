@@ -1,0 +1,18 @@
+name: c2-macos-probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/c2-macos.yml"]
+
+jobs:
+  hello:
+    runs-on: macos-latest
+    steps:
+      - name: hello
+        run: |
+          uname -a
+          sw_vers
+          sysctl -n machdep.cpu.brand_string || true
+          echo "runner ok"
