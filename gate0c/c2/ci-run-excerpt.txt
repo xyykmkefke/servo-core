@@ -1,0 +1,27 @@
+---- children of 17632:
+17635
+---- main alive: yes
+---- out/run.log:
+[gate0c-macos] sandbox_init ok (profile 482 bytes)
+[gate0c-macos] PROBE read /etc/passwd -> Err(Operation not permitted (os error 1))
+[gate0c-macos] PROBE read /usr/lib/dyld -> Ok (allowed)
+---- sbcheck C helper (sandbox_check on the content pid):
+sandbox_check(pid=17635, file-read-data, /etc/passwd) = 1 (DENY)
+sandbox_check(pid=17635, file-read-data, /etc/hosts) = 1 (DENY)
+/Users/runner/work/_temp/9d2adabb-de73-4e21-ae41-5fdb38c89af9.sh: line 35: 17632 Terminated: 15          ./target/debug/servoshell -z -M -S --pref accessibility_enabled=true "data:text/html,<title>c2</title><h1>Gate0c C2 on macOS</h1>" > ../out/run.log 2>&1
+sandbox_check(pid=17635, file-read-data, /usr/lib/dyld) = 0 (allow)
+---- run.log grep panic: 0
+---- sem.txt head:
+TREE_UPDATE tree_id=TreeId(4809b301-628e-4700-8420-3c6ba70c1c14) nodes=2
+NODE id=#0 role=ScrollView bounds=(0.00,0.00,1024.00,740.00)
+NODE id=#1 role=GenericContainer bounds=none
+TREE_UPDATE tree_id=TreeId(879211fb-8799-5492-9a31-95a35c05a192) nodes=7
+NODE id=#0 role=GenericContainer bounds=(0.00,0.00,1024.00,753.43)
+NODE id=#3 role=GenericContainer bounds=none
+NODE id=#1 role=GenericContainer bounds=none
+NODE id=#5 role=Heading bounds=(8.00,21.43,1016.00,59.45)
+NODE id=#6 role=TextRun bounds=none
+NODE id=#4 role=TextRun bounds=none
+NODE id=#2 role=RootWebArea bounds=(8.00,21.43,1016.00,745.43)
+TREE_UPDATE tree_id=TreeId(4809b301-628e-4700-8420-3c6ba70c1c14) nodes=0
+---- sem NODE lines: 9

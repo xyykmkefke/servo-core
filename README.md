@@ -1,7 +1,7 @@
 # servo-core · 工作文件夹
 
 > **项目一**：面向管线级重构与人机共驾的多进程浏览器内核
-> **状态**：已立项（v3.4）·　**Gate 0a ✔ 通过**（2026-12-27）　|　**Gate 0b ✔ 通过**（B0–B4）　|　**Gate 0c 进行中**：C0/C1a/C1b/C3a/C4a ☑、**C3 真 Servo 强杀 ☑（fork 版，`gate0c/c3/`）**、**C4 真 Servo 热轮换 ☑（fork 版，`gate0c/c4/`）**、**只剩 C2 阻塞（无 macOS 实机）**
+> **状态**：已立项（v3.4）·　**Gate 0a ✔ 通过**（2026-12-27）　|　**Gate 0b ✔ 通过**（B0–B4）　|　**Gate 0c ✔ 通过**：C0/C1a/C1b/C3a/C4a ☑、C3 真 Servo 强杀 ☑（fork 版，`gate0c/c3/`）、C4 真 Servo 热轮换 ☑（fork 版，`gate0c/c4/`）、C2 macOS Seatbelt ☑（CI，`gate0c/c2/`）→ **Gate 0 全通**
 > **立项书**：[立项说明书.md](立项说明书.md)　|　**Gate 0a 探针清单**：[gate0a/探针清单.md](gate0a/探针清单.md)　|　总书：[co-driving-browser/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md](https://github.com/xyykmkefke/co-driving-browser/blob/main/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md)
 
 - **交付形态**：Rust 核心库 Workspace（供 `human-shell` 静态链接） + 独立沙箱内容子进程二进制 `servo-content-worker`
@@ -16,8 +16,8 @@ gate0a/A0-构建尝试记录.md       # A0：servo 0.9.0 在本机的构建尝�
 gate0a/probe-surfman/          # P1 探针的 Rust crate（surfman 层，实跑：Intel PASS / NVIDIA FAIL）
 gate0a/probe-servo-run/        # A0/A1/P2/P3/P4/P8 探针：servo 0.9.0 + winit_minimal 变体 + HeadlessTileContext（无窗口）+ 实时语义树 socket 服务
 gate0b/探针清单.md               # Gate 0b 探针（B0–B4：0px 几何等价 / DisplayList 截断 / SHM 令牌双缓冲 + 违约写槽）—— 已通过
-gate0c/探针清单.md               # Gate 0c 探针（C0–C4：Linux/macOS 沙箱 + 250ms 热轮换）—— 进行中
-gate0c/c1a/ gate0c/c1b/ gate0c/c3/ gate0c/c4/ gate0c/mock/   # 0c 实测证据（C1a 原语、C1b 沙箱、C3 强杀、C4 热轮换 + 各自补丁、C3a/C4a mock）
+gate0c/探针清单.md               # Gate 0c 探针（C0–C4：Linux/macOS 沙箱 + 250ms 热轮换）—— ✔ 通过
+gate0c/c1a/ gate0c/c1b/ gate0c/c2/ gate0c/c3/ gate0c/c4/ gate0c/mock/   # 0c 实测证据（C1a 原语、C1b 沙箱、C2 macOS Seatbelt(CI)、C3 强杀、C4 热轮换 + 各自补丁、C3a/C4a mock）
 fork/                         # fork 补丁存档：v0.9.0 + gate0a-p6p7 四个补丁（0001–0003 + c1b.patch）+ webrender 计数 wr.diff
 crates/zenith-constellation/   # 调度中心：信任域(ScriptEventLoop)隔离 / 预热池 / 崩溃恢复 / EvictedSessionRecord
 crates/zenith-render/          # 无窗口 surfman::Device / AdaptiveRenderingContext / RefreshDriver 接驳
@@ -33,7 +33,7 @@ tests/gate0b/                  # SHM 违约子进程用例 + 0px 测量器
 
 1. **Gate 0a ✔ 通过**（2026-12-27）：无窗口 `surfman::Device` + `WebRender` 上下文存活、关窗后 `semantic.get_tree` 仍答、真重开零重载 → [gate0a/探针清单.md](gate0a/探针清单.md) §7 / §9（P6/P7 fork）/ §10（P5 真重开）。
 2. **Gate 0b ✔ 通过**（2026-12-27）：B0/B1 0px 几何等价（`max_dev=0.000000px`）、B2 DisplayList 截断绘制归零、B3/B4 令牌双缓冲 SHM + 违约写槽 0 panic → [gate0b/探针清单.md](gate0b/探针清单.md) §7。
-3. **Gate 0c 进行中**（[gate0c/探针清单.md](gate0c/探针清单.md)）：C0（WSL2 原语）、C1a（原语）、**C1b（真 Servo Content 子进程 userns+seccomp 沙箱，12-28 00:11）**、C3a/C4a（mock 机制）☑；**C3 真 Servo 强杀 ☑（fork 版）**（`gate0c/c3/`，WSL fork `32a09231c`）；**C4 真 Servo 热轮换 ☑（fork 版）**（`gate0c/c4/`，WSL fork `e87edf145`：预热备用池（`about:blank` pipeline + `EventLoop::spawn`）20/20 被取用，p50 50 / p95 80 ms < 250，main alive 20/20、panic 0） → `gate0c/c4/RESULT.md`；**只剩 C2 macOS Seatbelt 阻塞**（本机无 macOS 实机）。
+3. **Gate 0c ✔ 通过（2026-12-28）**（[gate0c/探针清单.md](gate0c/探针清单.md)）：Linux 侧 C0/C1a/C1b/C3/C4 + C3a/C4a；macOS 侧 C2（`gate0c/c2/`，CI `macos-latest` macOS 26 arm64，`sandbox_init` + `sandbox_check` 证据）。**→ Gate 0 全通（0a/0b/0c）**。
 4. Gate 0 全通后：建 `crates/` 正式目录 → Gate 1（控制面 + Spool）。
 
 > 止损：总书 6.3 —— 触发即按表执行，一次复盘（≤ 30 分钟），不追加投入。
