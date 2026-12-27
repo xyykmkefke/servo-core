@@ -1,0 +1,5 @@
+[C3A] kills=5/5 sigkill_confirmed=5 events=5 recover=5/5 parent_alive=1
+C3A PASS
+[C4A] switches_ok=20/20 p50=0.117ms p95=0.173ms max=0.176ms threshold=250ms
+C4A PASS
+FINAL parent_alive=1 FAILS=0

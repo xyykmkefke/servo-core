@@ -1,0 +1,9 @@
+[child] unshare...
+[child] uid_map...
+[child] maps written
+[child] seccomp installed, serving
+[C1A] ipc_rounds=10/10 seccomp_mode=2 resp=VIOLATION_RESULT:-1:1
+[C1A] violation_syscall mount -> ret=-1 errno=1 (expect -1/1=EPERM)
+[C1A] violation_blocked=1
+[C1A] parent_alive=1 child_clean_exit=1
+C1A PASS
