@@ -12,3 +12,10 @@ webrender_api = "0.70"
 tracing = "0.1"
 raw-window-handle = "0.6"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
+
+# --- P2（HeadlessTileContext）新增；版本对齐 servo 0.9.0 的 Cargo.lock ---
+surfman = "0.14"
+gleam = "0.15"
+glow = "0.17"
+image = "0.25"
+dpi = "0.1"

@@ -2706,8 +2706,10 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png",
+ "qoi",
  "ravif",
  "rayon",
+ "rgb",
  "tiff",
  "zune-core",
  "zune-jpeg",
@@ -4526,10 +4528,15 @@ dependencies = [
 name = "probe-servo"
 version = "0.1.0"
 dependencies = [
+ "dpi",
  "euclid",
+ "gleam",
+ "glow",
+ "image",
  "raw-window-handle",
  "rustls",
  "servo",
+ "surfman",
  "tracing",
  "url",
  "webrender_api",
@@ -4578,6 +4585,15 @@ name = "pxfm"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26c301690eb006f320690710c034b16ae9951e083276b5c0adc6dce26be3d1ae"
+
+[[package]]
+name = "qoi"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "quick-error"
