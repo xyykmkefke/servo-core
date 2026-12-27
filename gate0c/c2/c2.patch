@@ -1,4 +1,4 @@
-From 387537b8a2aa403cf2f4b50ec1224627c1cbb6d7 Mon Sep 17 00:00:00 2001
+From 2dc06be7819aa377cec2f1465fa25fab5fa67dc3 Mon Sep 17 00:00:00 2001
 From: gate0c-probe <gate0c@local>
 Date: Mon, 28 Dec 2026 01:51:13 +0800
 Subject: [PATCH] gate0c C2: macOS Seatbelt content-process sandbox via
@@ -13,7 +13,7 @@ Subject: [PATCH] gate0c C2: macOS Seatbelt content-process sandbox via
 
 diff --git a/components/servo/gate0c_macos.rs b/components/servo/gate0c_macos.rs
 new file mode 100755
-index 000000000..9eaf969da
+index 000000000..f100a5bd4
 --- /dev/null
 +++ b/components/servo/gate0c_macos.rs
 @@ -0,0 +1,78 @@
@@ -30,7 +30,7 @@ index 000000000..9eaf969da
 +use std::ffi::{CStr, CString};
 +use std::os::raw::c_char;
 +
-+extern "C" {
++unsafe extern "C" {
 +    fn sandbox_init(profile: *const c_char, flags: u64, errorbuf: *mut *mut c_char) -> i32;
 +    fn sandbox_free_error(errorbuf: *mut c_char);
 +}
