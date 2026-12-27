@@ -7,7 +7,12 @@ on:
     paths: [".github/workflows/c2-macos.yml"]
 
 jobs:
-  hello:
+  hello-ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: hello
+        run: uname -a; echo "ubuntu runner ok"
+  hello-macos:
     runs-on: macos-latest
     steps:
       - name: hello
