@@ -1,0 +1,56 @@
+name: c2-seatbelt-min
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/c2-seatbelt-min.yml"]
+
+jobs:
+  seatbelt-min:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: env
+        run: |
+          uname -a; sw_vers; uname -m
+      - name: build + run minimal Seatbelt probe
+        run: |
+          mkdir -p c2probe && cd c2probe
+          cat > sbprobe.c <<'C'
+          #include <sandbox.h>
+          #include <stdio.h>
+          #include <errno.h>
+          #include <unistd.h>
+          int main(int argc, char **argv) {
+              char *err = NULL;
+              const char *profile =
+                  "(version 1)"
+                  "(deny default)"
+                  "(allow file-read-metadata (literal \"/\") (literal \"/etc\") (literal \"/usr\") (literal \"/usr/lib\") (literal \"/System\") )"
+                  "(allow file-read-data (subpath \"/usr/lib\") (subpath \"/System/Library/PrivateFrameworks\") (literal \"/etc/hosts\") (literal \"/dev/urandom\") (literal \"/dev/null\"))"
+                  "(allow sysctl-read)";
+              int r = sandbox_init(profile, 0, &err);
+              printf("sandbox_init rc=%d err=%s\n", r, err ? err : "(null)");
+              if (err) sandbox_free_error(err);
+              printf("profile arg: %s\n", argc > 1 ? argv[1] : "(none)");
+              const char *denied = argc > 1 ? argv[1] : "/etc/passwd";
+              int chk_denied = sandbox_check(getpid(), "file-read-data", SANDBOX_FILTER_PATH, denied);
+              int chk_allowed = sandbox_check(getpid(), "file-read-data", SANDBOX_FILTER_PATH, "/etc/hosts");
+              printf("sandbox_check(%s file-read-data) = %d (expect 1=deny)\n", denied, chk_denied);
+              printf("sandbox_check(/etc/hosts file-read-data) = %d (expect 0=allow)\n", chk_allowed);
+              errno = 0;
+              FILE *f = fopen(denied, "r");
+              printf("fopen(%s) = %s errno=%d\n", denied, f ? "OK(BAD!)" : "NULL(good)", errno);
+              if (f) fclose(f);
+              errno = 0;
+              FILE *g = fopen("/etc/hosts", "r");
+              printf("fopen(/etc/hosts) = %s errno=%d\n", g ? "OK(good)" : "NULL", errno);
+              if (g) { char buf[64]; size_t n = fread(buf, 1, 63, g); buf[n] = 0; printf("  read %zu bytes: %.20s...\n", n, buf); fclose(g); }
+              return 0;
+          }
+          C
+          cc -o sbprobe sbprobe.c
+          ./sbprobe /etc/passwd
+          echo "--- exit=$?"
