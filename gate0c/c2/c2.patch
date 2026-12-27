@@ -1,0 +1,158 @@
+From 387537b8a2aa403cf2f4b50ec1224627c1cbb6d7 Mon Sep 17 00:00:00 2001
+From: gate0c-probe <gate0c@local>
+Date: Mon, 28 Dec 2026 01:51:13 +0800
+Subject: [PATCH] gate0c C2: macOS Seatbelt content-process sandbox via
+ sandbox_init (incl. Apple Silicon/aarch64)
+
+---
+ components/servo/gate0c_macos.rs | 78 ++++++++++++++++++++++++++++++++
+ components/servo/lib.rs          |  2 +
+ components/servo/servo.rs        | 21 +++++++--
+ 3 files changed, 97 insertions(+), 4 deletions(-)
+ create mode 100755 components/servo/gate0c_macos.rs
+
+diff --git a/components/servo/gate0c_macos.rs b/components/servo/gate0c_macos.rs
+new file mode 100755
+index 000000000..9eaf969da
+--- /dev/null
++++ b/components/servo/gate0c_macos.rs
+@@ -0,0 +1,78 @@
++//! Gate 0c C2 — macOS 的 Seatbelt content-process 沙箱。
++//!
++//! 上游 `create_sandbox()` 的 cfg 把 aarch64 排除了（落进 `panic!` 那段），所以 Apple Silicon
++//! 上没有可用的沙箱。这里直接用 libSystem 的 `sandbox_init` 给 content 进程套一份
++//! `(deny default)` + 白名单的 Seatbelt profile（与 `-S` → `opts.sandbox` → `create_sandbox()` 同一入口）。
++//!
++//! 证据输出（stderr，前缀 `[gate0c-macos]`）：
++//!   `[gate0c-macos] sandbox_init ok (profile N bytes)` —— profile 加载成功
++//!   `[gate0c-macos] PROBE read /etc/passwd -> Err(...)`   —— 越权路径被拒（`GATE0C_MACOS_PROBE` 打开时）
++
++use std::ffi::{CStr, CString};
++use std::os::raw::c_char;
++
++extern "C" {
++    fn sandbox_init(profile: *const c_char, flags: u64, errorbuf: *mut *mut c_char) -> i32;
++    fn sandbox_free_error(errorbuf: *mut c_char);
++}
++
++/// `(deny default)` 基线 + 白名单。
++/// `GATE0C_C2_ALLOW_RO`（`:` 分隔）可再追加只读目录（比如 target/debug 的父目录）。
++fn profile() -> String {
++    let exe_dir = std::env::current_exe()
++        .ok()
++        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
++        .map(|p| p.to_string_lossy().into_owned())
++        .unwrap_or_else(|| "/nonexistent".to_string());
++
++    let mut s = String::new();
++    s.push_str("(version 1)\n(deny default)\n");
++    s.push_str("(allow file-read*\n");
++    s.push_str("  (literal \"/\")\n");
++    s.push_str("  (subpath \"/System\")\n  (subpath \"/usr\")\n  (subpath \"/bin\")\n  (subpath \"/sbin\")\n");
++    s.push_str("  (subpath \"/Library\")\n  (subpath \"/private/var\")\n  (subpath \"/private/tmp\")\n  (subpath \"/dev\")\n");
++    s.push_str(&format!("  (subpath \"{exe_dir}\")\n"));
++    if let Ok(extra) = std::env::var("GATE0C_C2_ALLOW_RO") {
++        for p in extra.split(':').filter(|p| !p.is_empty()) {
++            s.push_str(&format!("  (subpath \"{p}\")\n"));
++        }
++    }
++    s.push_str(")\n");
++    s.push_str("(allow file-write* (subpath \"/private/var/folders\") (subpath \"/private/tmp\") (literal \"/dev/null\"))\n");
++    s.push_str("(allow sysctl-read)\n");
++    s.push_str("(allow mach-lookup)\n");
++    s.push_str("(allow signal (target self))\n");
++    s
++}
++
++pub fn create_sandbox() {
++    let profile = profile();
++    let c = CString::new(profile.clone()).expect("profile has no NUL");
++    let mut err: *mut c_char = std::ptr::null_mut();
++    let rc = unsafe { sandbox_init(c.as_ptr(), 0, &mut err) };
++    if rc != 0 {
++        let msg = if err.is_null() {
++            String::new()
++        } else {
++            let m = unsafe { CStr::from_ptr(err) }.to_string_lossy().into_owned();
++            unsafe { sandbox_free_error(err) };
++            m
++        };
++        panic!("[gate0c-macos] sandbox_init failed: {msg}");
++    }
++    eprintln!(
++        "[gate0c-macos] sandbox_init ok (profile {} bytes)",
++        profile.len()
++    );
++
++    if std::env::var_os("GATE0C_MACOS_PROBE").is_some() {
++        match std::fs::read("/etc/passwd") {
++            Ok(_) => eprintln!("[gate0c-macos] PROBE read /etc/passwd -> Ok (BAD: expected deny)"),
++            Err(e) => eprintln!("[gate0c-macos] PROBE read /etc/passwd -> Err({e})"),
++        }
++        match std::fs::read("/usr/lib/dyld") {
++            Ok(_) => eprintln!("[gate0c-macos] PROBE read /usr/lib/dyld -> Ok (allowed)"),
++            Err(e) => eprintln!("[gate0c-macos] PROBE read /usr/lib/dyld -> Err({e})"),
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/components/servo/lib.rs b/components/servo/lib.rs
+index 811efc4f1..7e24ac8e9 100644
+--- a/components/servo/lib.rs
++++ b/components/servo/lib.rs
+@@ -43,6 +43,8 @@
+ 
+ #[cfg(all(feature = "multiprocess", target_os = "linux", not(target_env = "ohos")))]
+ mod gate0c_sandbox;
++#[cfg(all(feature = "multiprocess", target_os = "macos"))]
++mod gate0c_macos;
+ mod clipboard_delegate;
+ #[cfg(feature = "gamepad")]
+ mod gamepad_delegate;
+diff --git a/components/servo/servo.rs b/components/servo/servo.rs
+index 7204de18f..8abbe70fd 100644
+--- a/components/servo/servo.rs
++++ b/components/servo/servo.rs
+@@ -1480,6 +1480,7 @@ pub fn run_content_process(token: String) {
+ 
+ #[cfg(all(
+     feature = "multiprocess",
++    not(target_os = "macos"),
+     not(target_os = "windows"),
+     not(target_os = "ios"),
+     not(target_os = "android"),
+@@ -1493,15 +1494,27 @@ fn create_sandbox() {
+     crate::gate0c_sandbox::create_sandbox();
+ }
+ 
++/// Gate 0c C2: macOS（含 Apple Silicon / aarch64 —— 上游 gaol 的 cfg 把 aarch64 排除了）
++/// 走自己的 Seatbelt 路径（`sandbox_init`）。
++#[cfg(all(feature = "multiprocess", target_os = "macos"))]
++fn create_sandbox() {
++    crate::gate0c_macos::create_sandbox();
++}
++
+ #[cfg(any(
+     target_os = "windows",
+     target_os = "ios",
+     target_os = "android",
+-    target_arch = "arm",
+-    target_arch = "aarch64",
+-    target_arch = "riscv32",
+-    target_arch = "riscv64",
+     target_env = "ohos",
++    all(
++        not(target_os = "macos"),
++        any(
++            target_arch = "arm",
++            target_arch = "aarch64",
++            target_arch = "riscv32",
++            target_arch = "riscv64",
++        )
++    ),
+ ))]
+ fn create_sandbox() {
+     panic!("Sandboxing is not supported on Windows, iOS, ARM, RISC-V targets and android.");
+-- 
+2.43.0
+

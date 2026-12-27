@@ -23,6 +23,8 @@ jobs:
           #include <stdio.h>
           #include <errno.h>
           #include <unistd.h>
+          extern int sandbox_check(pid_t pid, const char *operation, int type, ...);
+          #define SANDBOX_FILTER_PATH 1
           int main(int argc, char **argv) {
               char *err = NULL;
               const char *profile =
