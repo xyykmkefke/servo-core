@@ -38,7 +38,8 @@ surfman: Could not find the NVIDIA and/or AMD GPU selection symbols. …
 
 - **A0 = 通过**（在 Windows 上构建 + 运行 Servo 0.9.0 已被实测证实）。
 - 接下来：**A1**（`WindowRenderingContext::take_window()` → 等几秒 → `set_window()`，看 WebView 是否还活、画面是否回来）、**P1**（surfman 层已通过：见 `../probe-surfman/RESULT.md`）、然后 **P2**（用 P1 的 headless context 建 WebView 出帧）。
-- 仍待确认：`64-bit` 的 tag SHA（`git rev-parse v0.9.0`）；以及 `servo` 的 `multiprocess` feature 在本机是否真的能起 `servo-content-worker` 子进程（这是 Gate 1 的事，A0 未碰）。
+- `v0.9.0` tag SHA 已核实 = `d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`（2026-12-27 浅克隆 `servo/servo` tag v0.9.0）。
+- 仍待确认：`servo` 的 `multiprocess` feature 在本机是否真的能起 `servo-content-worker` 子进程（这是 Gate 1 的事，A0 未碰）。
 
 ## 4. 复跑
 

@@ -207,16 +207,34 @@ impl servo::EventLoopWaker for NoopWaker {
 
 type Snap = HashMap<String, (String, Option<(f64, f64, f64, f64)>)>;
 
-fn snapshot(updates: &[servo::accesskit::TreeUpdate]) -> Snap {
-    let mut map: Snap = HashMap::new();
+/// 只取「文档树」：每次激活都会先发一棵 2 节点的 WebView 根树（NodeId(0)=ScrollView，
+/// bounds=整视口），随后才发文档树（进程级 LAST_ID 分配 NodeId）。首次激活时文档树
+/// NodeId 从 0 起，与根树 NodeId(0/1) 撞号；若把两棵树混进同一 HashMap，文档节点会
+/// 覆盖根树节点，重激活后 LAST_ID 递增不再撞号，就凭空多出一个 ScrollView。
+/// 按 tree_id 分组、取节点数最多的那棵树，即可消除探针侧的键碰撞。
+fn document_snapshot(updates: &[servo::accesskit::TreeUpdate]) -> Snap {
+    use std::collections::BTreeMap;
+    let mut per_tree: BTreeMap<String, (usize, Snap)> = BTreeMap::new();
     for update in updates {
+        let tk = format!("{:?}", update.tree_id);
+        let entry = per_tree.entry(tk).or_insert_with(|| (0, HashMap::new()));
+        entry.0 += update.nodes.len();
         for (id, node) in update.nodes.iter() {
             let role = format!("{:?}", node.role());
             let bounds = node.bounds().map(|r| (r.x0, r.y0, r.x1, r.y1));
-            map.insert(format!("{id:?}"), (role, bounds));
+            entry.1.insert(format!("{id:?}"), (role, bounds));
         }
     }
-    map
+    let trees: Vec<(String, usize, usize)> = per_tree
+        .iter()
+        .map(|(tk, (n, m))| (tk.clone(), *n, m.values().filter(|(_, b)| b.is_some()).count()))
+        .collect();
+    println!("[P3] tree 分组 (tree_id, 节点数, 有 bounds) = {trees:?}");
+    per_tree
+        .into_iter()
+        .max_by_key(|(_, (count, _))| *count)
+        .map(|(_, (_, snap))| snap)
+        .unwrap_or_default()
 }
 
 struct P3Delegate {
@@ -323,7 +341,7 @@ fn main() {
 
     wait_updates(&servo, &delegate, &context, &webview);
     println!("[P3] DOM count(js) = {:?}", dom_count.borrow());
-    let snap1 = snapshot(&delegate.updates.borrow());
+    let snap1 = document_snapshot(&delegate.updates.borrow());
     let with_bounds1 = snap1.values().filter(|(_, b)| b.is_some()).count();
     println!("[P3] snapshot1: {} 个 node，其中有 bounds 的 {} 个", snap1.len(), with_bounds1);
     let mut roles: Vec<&String> = snap1.values().map(|(r, _)| r).collect();
@@ -337,7 +355,7 @@ fn main() {
     delegate.updates.borrow_mut().clear();
     let _ = webview.set_accessibility_active(true);
     wait_updates(&servo, &delegate, &context, &webview);
-    let snap2 = snapshot(&delegate.updates.borrow());
+    let snap2 = document_snapshot(&delegate.updates.borrow());
     println!("[P3] snapshot2: {} 个 node", snap2.len());
 
     // 两次激活会换 TreeId / NodeId（且多出 2 个无 bounds 的节点），
@@ -359,7 +377,18 @@ fn main() {
         }
     }
 
-    let ok = with_bounds1 >= 5 && same;
+    let dom_n: usize = dom_count
+        .borrow()
+        .as_deref()
+        .and_then(|s| {
+            let a = s.find("Number(")? + 7;
+            let b = s[a..].find(')')?;
+            s[a..a + b].parse::<f64>().ok().map(|x| x as usize)
+        })
+        .unwrap_or(0);
+    let coverage = dom_n > 0 && with_bounds1 * 10 >= dom_n * 9;
+    println!("[P3] DOM 元素数 = {dom_n}，有 bounds 节点覆盖率 ≥ 90% = {coverage}（{with_bounds1}/{dom_n}）");
+    let ok = coverage && same;
     println!("P3 {}", if ok { "PASS" } else { "FAIL" });
     std::process::exit(if ok { 0 } else { 1 });
 }

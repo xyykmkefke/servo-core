@@ -1,12 +1,13 @@
-//! Gate 0a · **P2 探针**：`HeadlessTileContext`（自己实现的 `RenderingContext`，走 surfman Generic 离屏
-//! surface，**完全不用 winit、没有任何窗口**）+ Servo `WebView` 出帧。
+//! Gate 0a · **P4 / P8 探针**：在 `HeadlessTileContext`（无 winit、无任何窗口）上启动
+//! 本地 socket `semantic.get_tree` 服务；每次请求现算无障碍树快照，并做无窗口 DOM 变更
+//! 实时性自检；随后空转 60 s（P4）或 1800 s（P8，argv[1]=soak 秒数），每 60 s 复查一次。
 //!
-//! 判据（探针清单 §P2）：
-//!   1. `notify_new_frame_ready` ≥ 3 次；
-//!   2. `read_to_image` 全幅截图非纯色；
-//!   3. 无 panic。
+//! 判据（探针清单 §P4 / §P8）：
+//!   1. 本地 IPC 返回的语义树与现算快照 diff 为空，往返 < 100 ms；
+//!   2. 关窗（从头无窗口）后 60 s 内 RSS 不涨；
+//!   3. P8：30 min 空转无 panic、每次 `semantic.get_tree` 都答、RSS 无持续线性上涨。
 //!
-//! 运行：`p2_headless.exe`（本 crate 的第二个 bin）。结束自打 `P2 PASS/FAIL`，exit 0/1。
+//! 运行：`p4_semantic_server.exe [soak_secs]`。结束自打 `P4 PASS/FAIL`，exit 0/1。
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -256,7 +257,7 @@ struct P4Delegate {
     frames: Cell<u32>,
     dirty: Cell<bool>,
     complete: Cell<bool>,
-    updates: RefCell<Vec<servo::accesskit::TreeUpdate>>,
+    updates: Arc<Mutex<Vec<servo::accesskit::TreeUpdate>>>,
 }
 
 impl WebViewDelegate for P4Delegate {
@@ -272,7 +273,7 @@ impl WebViewDelegate for P4Delegate {
     }
     fn notify_accessibility_tree_update(&self, _: WebView, update: servo::accesskit::TreeUpdate) {
         println!("[P4] accessibility update: {} nodes", update.nodes.len());
-        self.updates.borrow_mut().push(update);
+        self.updates.lock().unwrap().push(update);
     }
 }
 
@@ -312,7 +313,7 @@ fn main() {
         frames: Cell::new(0),
         dirty: Cell::new(false),
         complete: Cell::new(false),
-        updates: RefCell::new(Vec::new()),
+        updates: Arc::new(Mutex::new(Vec::new())),
     });
 
     let url = Url::parse(
@@ -342,7 +343,7 @@ fn main() {
     // 2) 开无障碍树，收一次完整快照
     let _ = webview.set_accessibility_active(true);
     let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(15) && delegate.updates.borrow().is_empty() {
+    while t.elapsed() < Duration::from_secs(15) && delegate.updates.lock().unwrap().is_empty() {
         servo.spin_event_loop();
         if delegate.dirty.replace(false) {
             webview.paint();
@@ -355,11 +356,11 @@ fn main() {
         servo.spin_event_loop();
         std::thread::sleep(Duration::from_millis(2));
     }
-    let json = snapshot_json(&delegate.updates.borrow());
+    let json = snapshot_json(&delegate.updates.lock().unwrap());
     println!("[P4] 语义树 JSON：{} 字节", json.len());
 
     // 3) 起本地 socket 服务（TCP 127.0.0.1 替身 UDS）
-    let shared: Arc<Mutex<String>> = Arc::new(Mutex::new(json.clone()));
+    //    每次请求都从当前 accesskit TreeUpdate 现算快照，不回显启动期缓存串。
     let listener = match TcpListener::bind("127.0.0.1:0") {
         Ok(l) => l,
         Err(e) => {
@@ -370,7 +371,7 @@ fn main() {
     };
     let addr = listener.local_addr().expect("local_addr");
     println!("[P4] semantic.get_tree 服务在 {addr}");
-    let shared_srv = shared.clone();
+    let shared_updates = delegate.updates.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut s) = stream else { continue };
@@ -383,7 +384,7 @@ fn main() {
                 continue;
             }
             let resp = if line.contains("semantic.get_tree") {
-                shared_srv.lock().unwrap().clone()
+                snapshot_json(&shared_updates.lock().unwrap())
             } else {
                 "{\"error\":\"unknown method\"}".to_string()
             };
@@ -416,8 +417,38 @@ fn main() {
         Err(e) => println!("[P4] connect 失败: {e}"),
     }
 
+    // 4b) 实时性自检：无窗口下改 DOM，逼出新的 accesskit TreeUpdate，
+    //     再经同一 socket 取树，验证返回的是「当下现算的树」而不是启动期缓存串。
+    webview.evaluate_javascript(
+        "document.body.insertAdjacentHTML('beforeend', '<p id=live>live semantic probe</p>'); 'ok'",
+        |r| println!("[P4] evaluate_javascript -> ok={}", r.is_ok()),
+    );
+    let tl = Instant::now();
+    let mut json_live = json.clone();
+    while tl.elapsed() < Duration::from_secs(8) && json_live == json {
+        servo.spin_event_loop();
+        if delegate.dirty.replace(false) {
+            webview.paint();
+            context.present();
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        json_live = snapshot_json(&delegate.updates.lock().unwrap());
+    }
+    let mut resp_live = String::new();
+    if let Ok(mut s) = TcpStream::connect(addr) {
+        let _ = s.write_all(b"{\"method\":\"semantic.get_tree\",\"id\":2}\n");
+        let mut reader = BufReader::new(s);
+        let _ = reader.read_line(&mut resp_live);
+    }
+    let ok_live = resp_live.trim() == json_live.trim() && json_live != json;
+    println!(
+        "[P4] 实时语义树自检：DOM 改动后 {} -> {} 字节，socket 返回与实时快照一致 = {ok_live}",
+        json.len(),
+        json_live.len()
+    );
+
     // 5) 静止（无窗口）soak：默认 60 秒；argv[1] 可给秒数（P8 用 1800）。
-    //    每 60 s 调一次 semantic.get_tree（走同一个本地 socket），看它是不是每次都答、RSS 涨不涨。
+    //    每 60 s 调一次 semantic.get_tree（走同一个本地 socket），与实时快照比对，采 RSS。
     let soak_secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(60);
     let rss0 = rss_kb();
     println!("[P4] RSS 起始 = {rss0:?} KB；空转 {soak_secs} 秒…");
@@ -435,7 +466,8 @@ fn main() {
 ");
                 let mut reader = BufReader::new(s);
                 let mut resp = String::new();
-                if reader.read_line(&mut resp).unwrap_or(0) > 0 && resp.trim() == json.trim() {
+                let live = snapshot_json(&delegate.updates.lock().unwrap());
+                if reader.read_line(&mut resp).unwrap_or(0) > 0 && resp.trim() == live.trim() {
                     good = true;
                 }
             }
@@ -461,7 +493,7 @@ fn main() {
     let ok_rss = growth_mb < 20.0;
     println!("[P4] soak 内 semantic.get_tree 答了 {ok_ask}/{n_ask} 次");
     let ok_ask_all = n_ask == 0 || ok_ask == n_ask;
-    let ok = ok_latency && ok_same && ok_rss && ok_ask_all;
+    let ok = ok_latency && ok_same && ok_live && ok_rss && ok_ask_all;
     println!("P4 {}", if ok { "PASS" } else { "FAIL" });
     std::process::exit(if ok { 0 } else { 1 });
 }
