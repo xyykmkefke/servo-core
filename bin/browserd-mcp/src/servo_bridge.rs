@@ -74,6 +74,10 @@ impl ServoBridge {
     pub fn semantic_tree(&mut self) -> Result<Value, String> {
         self.request("semantic.get_tree", json!({}))
     }
+
+    pub fn evaluate(&mut self, script: &str) -> Result<Value, String> {
+        self.request("evaluate", json!({ "script": script }))
+    }
 }
 
 impl Drop for ServoBridge {

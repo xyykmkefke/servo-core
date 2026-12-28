@@ -714,13 +714,30 @@ impl Adapter {
         if is_agent && matches!(session.owner, Owner::Human) {
             return Err((ERR_FORBIDDEN, "session is Human-Owned; acquire lease first".to_string()));
         }
+        let target = req.param_str("target");
+        let text = req.param_str("text");
+        let script = req.param_str("script");
         let entry = json!({
             "session_id": sid,
             "action": action,
-            "target": req.param_str("target"),
+            "target": target,
             "lease_epoch": self.cp.lease_epoch,
         });
         self.pending_actions.push(entry);
+        // 真实 Servo 桥（可选）：把动作翻译成 JS 在真实 WebView 中执行
+        if let Some(bridge) = self.servo_bridge.as_mut() {
+            let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
+            let resp = bridge
+                .evaluate(&js)
+                .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge step_action failed: {e}")))?;
+            let result = resp.get("result").cloned().unwrap_or(Value::Null);
+            return Ok(json!({
+                "ok": true,
+                "action": action,
+                "lease_epoch": self.cp.lease_epoch,
+                "result": result,
+            }));
+        }
         Ok(json!({"ok": true, "action": action, "lease_epoch": self.cp.lease_epoch}))
     }
 
@@ -984,6 +1001,36 @@ impl Adapter {
 }
 
 /// MCP `tools/list` 暴露的控制面工具（与 ACL 方法域一一对应）。
+/// 把控制面 step_action 翻译为在真实 WebView 中执行的 JS。
+fn action_script(action: &str, target: Option<&str>, text: Option<&str>, script: Option<&str>) -> String {
+    if let Some(s) = script {
+        return s.to_string();
+    }
+    let lit = |s: &str| serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string());
+    match action {
+        "scroll" => {
+            let y = target.and_then(|t| t.parse::<f64>().ok()).unwrap_or(400.0);
+            format!("window.scrollTo(0, {y}); 'scrolled:' + String(window.scrollY)")
+        }
+        "click" => match target {
+            Some(sel) => format!(
+                "(() => {{ const el = document.querySelector({}); if (!el) return 'not-found'; el.click(); return 'clicked'; }})()",
+                lit(sel)
+            ),
+            None => "(() => { const el = document.activeElement; if (el && el.click) { el.click(); return 'clicked-active'; } return 'no-target'; })()".to_string(),
+        },
+        "type" => match target {
+            Some(sel) => format!(
+                "(() => {{ const el = document.querySelector({}); if (!el) return 'not-found'; el.focus(); el.value = {}; el.dispatchEvent(new Event('input', {{ bubbles: true }})); return 'typed'; }})()",
+                lit(sel),
+                lit(text.unwrap_or(""))
+            ),
+            None => "'no-target'".to_string(),
+        },
+        _ => "document.title".to_string(),
+    }
+}
+
 fn mcp_tools() -> Vec<Value> {
     let write_props = json!({
         "session_id": {"type": "string"},

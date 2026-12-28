@@ -341,8 +341,51 @@ fn handle_semantic(
     })
 }
 
+fn handle_evaluate(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let script = req.get("script").and_then(|s| s.as_str()).unwrap_or("");
+    let slot: Arc<Mutex<Option<Result<String, String>>>> = Arc::new(Mutex::new(None));
+    let slot2 = slot.clone();
+    webview.evaluate_javascript(script, move |r| {
+        let v = match r {
+            Ok(servo::JSValue::String(s)) => Ok(s),
+            Ok(other) => Ok(format!("{other:?}")),
+            Err(e) => Err(format!("{e:?}")),
+        };
+        *slot2.lock().unwrap() = Some(v);
+    });
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(5) && slot.lock().unwrap().is_none() {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let result = slot.lock().unwrap().clone();
+    match result {
+        Some(Ok(s)) => serde_json::json!({ "id": id, "ok": true, "result": s }),
+        Some(Err(e)) => serde_json::json!({ "id": id, "ok": false, "error": format!("js error: {e}") }),
+        None => serde_json::json!({ "id": id, "ok": false, "error": "js evaluation timed out" }),
+    }
+}
+
 fn main() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+
+    // 多进程模式：servo 会以 `<current_exe> --content-process <token>` 重新拉起本二进制作为内容进程
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = args.iter().position(|a| a == "--content-process") {
+        if let Some(token) = args.get(pos + 1) {
+            servo::run_content_process(token.clone());
+            return;
+        }
+    }
+    let multiprocess = args.iter().any(|a| a == "--multiprocess")
+        || std::env::var("SERVO_BRIDGE_MULTIPROCESS").map(|v| v == "1").unwrap_or(false);
 
     let (w, h) = (800u32, 600u32);
     let context = match HeadlessTileContext::new(w, h) {
@@ -355,7 +398,10 @@ fn main() {
 
     let mut prefs = servo::Preferences::default();
     prefs.accessibility_enabled = true;
+    let mut opts = servo::Opts::default();
+    opts.multiprocess = multiprocess;
     let servo = ServoBuilder::default()
+        .opts(opts)
         .preferences(prefs)
         .event_loop_waker(Box::new(NoopWaker))
         .build();
@@ -385,7 +431,9 @@ fn main() {
         spin(&servo, &webview, &context, &delegate);
         std::thread::sleep(Duration::from_millis(2));
     }
-    eprintln!("[servo-bridge] ready (accessibility tree active)");
+    eprintln!(
+        "[servo-bridge] ready (accessibility tree active, multiprocess={multiprocess})"
+    );
 
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
@@ -412,6 +460,7 @@ fn main() {
             "ping" => serde_json::json!({ "id": id, "ok": true, "pong": true }),
             "navigate" => handle_navigate(&servo, &webview, &context, &delegate, &req, &id),
             "semantic.get_tree" => handle_semantic(&servo, &webview, &context, &delegate, &id),
+            "evaluate" => handle_evaluate(&servo, &webview, &context, &delegate, &req, &id),
             "shutdown" => {
                 let _ = writeln!(stdout, "{}", serde_json::json!({ "id": id, "ok": true }));
                 let _ = stdout.flush();

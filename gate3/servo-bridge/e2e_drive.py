@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Gate 3 · browserd-mcp + servo-bridge + bg-cli 真实 Servo 端到端驱动（WSL2/Linux）。"""
+"""Gate 3 · browserd-mcp + servo-bridge + bg-cli 真实 Servo 端到端驱动（WSL2/Linux）。
+
+用法：python3 e2e_drive.py [--multiprocess]
+  --multiprocess 时设置 SERVO_BRIDGE_MULTIPROCESS=1，servo 以真实内容子进程运行。
+"""
 import http.server
 import json
 import os
 import shutil
 import socketserver
 import subprocess
+import sys
 import threading
 
-PORT = 8791
+PORT = 8792
 ROOT = "/root/g3/e2e"
 BRIDGE = "/root/g0c/target-linux/debug/servo-bridge"
 MCP = "/root/g3/servo-core/target/debug/browserd-mcp"
 BG_CLI = "/root/g3/browse-graph/target/debug/bg-cli"
 HUMAN = "human-socketpair-token"
 AGENT = "agent-pairing-issued-token"
+MULTIPROCESS = "--multiprocess" in sys.argv
 
 shutil.rmtree(ROOT, ignore_errors=True)
 os.makedirs(ROOT + "/www", exist_ok=True)
@@ -24,7 +30,8 @@ os.makedirs(ROOT + "/graph", exist_ok=True)
 page = """<!doctype html><html><head><title>Servo Bridge E2E</title></head>
 <body><h1>真实 Servo 语义树</h1>
 <p id="p">Servo 渲染管线与沙箱隔离 password=hunter2</p>
-<button>Go</button><a href="/next.html">next</a></body></html>"""
+<button id="btn" onclick="document.body.insertAdjacentHTML('beforeend','<p id=after>clicked-by-step-action</p>')">Go</button>
+<a href="/next.html">next</a></body></html>"""
 with open(ROOT + "/www/page.html", "w") as f:
     f.write(page)
 
@@ -46,11 +53,15 @@ env["BROWSERD_SERVO_BRIDGE"] = BRIDGE
 env["BROWSERD_SPOOL"] = ROOT + "/spool"
 env["BROWSERD_STREAM"] = "mcp-e2e"
 env["BROWSERD_WHITELIST"] = "agent-a7-s1"
+if MULTIPROCESS:
+    env["SERVO_BRIDGE_MULTIPROCESS"] = "1"
+stderr_path = ROOT + "/mcp-stderr.log"
+stderr_file = open(stderr_path, "w")
 proc = subprocess.Popen(
     [MCP],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
-    stderr=subprocess.PIPE,
+    stderr=stderr_file,
     text=True,
     env=env,
 )
@@ -82,14 +93,35 @@ nodes = r.get("result", {}).get("nodes", [])
 print(f"semantic nodes: {len(nodes)}")
 for n in nodes[:10]:
     print("  ", json.dumps(n, ensure_ascii=False))
-call(4, "spool.status", {"_capability_token": HUMAN})
+
+# step_action：真实 WebView 中点击按钮 → DOM 变更 → 语义树出现新节点
+call(
+    4,
+    "step_action",
+    {
+        "_capability_token": HUMAN,
+        "session_id": "human-s1",
+        "action": "click",
+        "target": "#btn",
+        "lease_epoch": 1,
+        "request_id": "s1",
+    },
+)
+r = call(5, "semantic.get_tree", {"_capability_token": HUMAN, "session_id": "human-s1"})
+nodes2 = r.get("result", {}).get("nodes", [])
+names2 = [n.get("name", "") for n in nodes2]
+print(f"semantic nodes after click: {len(nodes2)}; has clicked-by-step-action = {any('clicked-by-step-action' in x for x in names2)}")
+
+call(6, "spool.status", {"_capability_token": HUMAN})
 proc.stdin.close()
 try:
     proc.wait(timeout=30)
 except subprocess.TimeoutExpired:
     proc.kill()
+stderr_file.close()
 print("--- browserd-mcp stderr tail ---")
-print(proc.stderr.read()[-2000:])
+with open(stderr_path) as f:
+    print(f.read()[-3000:])
 httpd.shutdown()
 
 print("--- bg-cli ingest ---")
