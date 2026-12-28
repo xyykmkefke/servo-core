@@ -65,6 +65,33 @@ for attempt in range(1, 4):
     if nav_result.get("title") or nav_result.get("url", "").startswith("https://practicetestautomation.com"):
         break
     time.sleep(2)
+for attempt in range(1, 31):
+    r = call(
+        20 + attempt,
+        "step_action",
+        {
+            "_capability_token": HUMAN,
+            "session_id": "human-s1",
+            "action": "evaluate",
+            "script": "document.readyState",
+            "lease_epoch": 1,
+            "request_id": f"rs{attempt}",
+        },
+    )
+    if str(r.get("result", {}).get("result", "")) == "complete":
+        break
+    call(
+        60 + attempt,
+        "step_action",
+        {
+            "_capability_token": HUMAN,
+            "session_id": "human-s1",
+            "action": "wait",
+            "text": "500",
+            "lease_epoch": 1,
+            "request_id": f"rsw{attempt}",
+        },
+    )
 call(
     3,
     "step_action",
@@ -116,7 +143,7 @@ call(
     },
 )
 result = ""
-for attempt in range(1, 4):
+for attempt in range(1, 6):
     r = call(
         6 + attempt,
         "step_action",
@@ -124,7 +151,7 @@ for attempt in range(1, 4):
             "_capability_token": HUMAN,
             "session_id": "human-s1",
             "action": "evaluate",
-            "script": "document.title + ' | ' + location.href + ' | ' + document.body.innerText.slice(0, 300)",
+            "script": "document.title + ' | ' + location.href + ' | ' + (document.body ? document.body.innerText.slice(0, 300) : '')",
             "lease_epoch": 1,
             "request_id": f"s5-{attempt}",
         },
@@ -139,7 +166,7 @@ for attempt in range(1, 4):
             "_capability_token": HUMAN,
             "session_id": "human-s1",
             "action": "wait",
-            "text": "2000",
+            "text": "3000",
             "lease_epoch": 1,
             "request_id": f"w{attempt}",
         },

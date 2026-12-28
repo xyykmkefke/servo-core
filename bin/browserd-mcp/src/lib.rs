@@ -639,6 +639,33 @@ impl Adapter {
                 .and_then(Value::as_str)
                 .map(|s| s.to_string());
         }
+        // 挑战/验证码检测：Agent-Owned 会话遇到人机验证页 → 挂起为 Handoff-Suspended，等待人类接管
+        if is_agent {
+            let haystack = format!("{title}\n{text}").to_lowercase();
+            let markers = [
+                "captcha",
+                "verify you are human",
+                "i'm not a robot",
+                "i am not a robot",
+                "人机验证",
+                "验证码",
+                "security check",
+                "challenge required",
+            ];
+            if let Some(marker) = markers.iter().find(|m| haystack.contains(*m)) {
+                let reason = format!("challenge detected ({marker}): human takeover required");
+                if let Some(session) = self.sessions.get_mut(&sid) {
+                    session.handoff_suspended = Some(reason.clone());
+                }
+                let _ = self.arbiter.set_lease(
+                    &sid,
+                    LeaseState::HandoffSuspended {
+                        reason: reason.clone(),
+                    },
+                );
+                return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
+            }
+        }
         {
             let session = self.sessions.get_mut(&sid).expect("session checked above");
             session.url = effective_url.clone();
