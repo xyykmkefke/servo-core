@@ -477,7 +477,7 @@ fn main() {
             "shutdown" => {
                 let _ = writeln!(stdout, "{}", serde_json::json!({ "id": id, "ok": true }));
                 let _ = stdout.flush();
-                break;
+                std::process::exit(0);
             }
             _ => serde_json::json!({ "id": id, "ok": false, "error": format!("unknown method: {method}") }),
         };

@@ -14,31 +14,31 @@ import sys
 import threading
 
 PORT = 8792
-ROOT = "/root/g3/e2e"
-BRIDGE = "/root/g0c/target-linux/debug/servo-bridge"
-MCP = "/root/g3/servo-core/target/debug/browserd-mcp"
-BG_CLI = "/root/g3/browse-graph/target/debug/bg-cli"
+ROOT = os.environ.get("E2E_ROOT", "/root/g3/e2e")
+BRIDGE = os.environ.get("SERVO_BRIDGE_BIN", "/root/g0c/target-linux/debug/servo-bridge")
+MCP = os.environ.get("BROWSERD_MCP_BIN", "/root/g3/servo-core/target/debug/browserd-mcp")
+BG_CLI = os.environ.get("BG_CLI_BIN", "/root/g3/browse-graph/target/debug/bg-cli")
 HUMAN = "human-socketpair-token"
 AGENT = "agent-pairing-issued-token"
 MULTIPROCESS = "--multiprocess" in sys.argv
 
 shutil.rmtree(ROOT, ignore_errors=True)
-os.makedirs(ROOT + "/www", exist_ok=True)
-os.makedirs(ROOT + "/spool", exist_ok=True)
-os.makedirs(ROOT + "/graph", exist_ok=True)
+os.makedirs(os.path.join(ROOT, "www"), exist_ok=True)
+os.makedirs(os.path.join(ROOT, "spool"), exist_ok=True)
+os.makedirs(os.path.join(ROOT, "graph"), exist_ok=True)
 
 page = """<!doctype html><html><head><title>Servo Bridge E2E</title></head>
 <body><h1>真实 Servo 语义树</h1>
 <p id="p">Servo 渲染管线与沙箱隔离 password=hunter2</p>
 <button id="btn" onclick="document.body.insertAdjacentHTML('beforeend','<p id=after>clicked-by-step-action</p>')">Go</button>
 <a href="/next.html">next</a></body></html>"""
-with open(ROOT + "/www/page.html", "w") as f:
+with open(os.path.join(ROOT, "www", "page.html"), "w") as f:
     f.write(page)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
-        super().__init__(*a, directory=ROOT + "/www", **kw)
+        super().__init__(*a, directory=os.path.join(ROOT, "www"), **kw)
 
     def log_message(self, *a):
         pass
@@ -50,12 +50,12 @@ threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 env = os.environ.copy()
 env["BROWSERD_SERVO_BRIDGE"] = BRIDGE
-env["BROWSERD_SPOOL"] = ROOT + "/spool"
+env["BROWSERD_SPOOL"] = os.path.join(ROOT, "spool")
 env["BROWSERD_STREAM"] = "mcp-e2e"
 env["BROWSERD_WHITELIST"] = "agent-a7-s1"
 if MULTIPROCESS:
     env["SERVO_BRIDGE_MULTIPROCESS"] = "1"
-stderr_path = ROOT + "/mcp-stderr.log"
+stderr_path = os.path.join(ROOT, "mcp-stderr.log")
 stderr_file = open(stderr_path, "w")
 proc = subprocess.Popen(
     [MCP],
@@ -125,10 +125,10 @@ with open(stderr_path) as f:
 httpd.shutdown()
 
 print("--- bg-cli ingest ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "ingest", ROOT + "/spool"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "ingest", os.path.join(ROOT, "spool")], check=False)
 print("--- bg-cli search 语义树 ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "search", "语义树"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "语义树"], check=False)
 print("--- bg-cli search hunter2 ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "search", "hunter2"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "hunter2"], check=False)
 print("--- bg-cli stats ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "stats"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "stats"], check=False)

@@ -47,16 +47,27 @@ impl ServoBridge {
         self.stdin
             .flush()
             .map_err(|e| format!("bridge flush failed: {e}"))?;
-        let mut resp = String::new();
-        let n = self
-            .stdout
-            .read_line(&mut resp)
-            .map_err(|e| format!("bridge read failed: {e}"))?;
-        if n == 0 {
-            return Err("bridge closed stdout".to_string());
-        }
-        let v: Value = serde_json::from_str(resp.trim())
-            .map_err(|e| format!("bridge bad json: {e}"))?;
+        let v: Value = loop {
+            let mut resp = String::new();
+            let n = self
+                .stdout
+                .read_line(&mut resp)
+                .map_err(|e| format!("bridge read failed: {e}"))?;
+            if n == 0 {
+                return Err("bridge closed stdout".to_string());
+            }
+            let trimmed = resp.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<Value>(trimmed) {
+                Ok(v) => break v,
+                Err(_) => {
+                    eprintln!("[servo-bridge] non-json stdout: {trimmed}");
+                    continue;
+                }
+            }
+        };
         if v.get("ok").and_then(Value::as_bool) == Some(true) {
             Ok(v)
         } else {
