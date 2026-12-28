@@ -268,6 +268,13 @@ impl RealContentPool {
     /// 强杀指定真实内容进程并轮换：写 `GAP_MARKER`、递增 `producer_epoch`。
     /// 返回 `(old_epoch, new_epoch)`。
     pub fn kill_and_rotate(&mut self, pid: u32) -> io::Result<(u64, u64)> {
+        #[cfg(windows)]
+        let _ = Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        #[cfg(not(windows))]
         let _ = Command::new("kill")
             .args(["-9", &pid.to_string()])
             .stdout(Stdio::null())

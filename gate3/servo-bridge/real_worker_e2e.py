@@ -17,20 +17,20 @@ import subprocess
 import threading
 
 PORT = 8793
-ROOT = "/root/g3/real-worker"
-BRIDGE = "/root/g0c/target-linux/debug/servo-bridge"
-MCP = "/root/g3/servo-core/target/debug/browserd-mcp"
-POOL_CTL = "/root/g3/servo-core/target/debug/pool-ctl"
-BG_CLI = "/root/g3/browse-graph/target/debug/bg-cli"
+ROOT = os.environ.get("E2E_ROOT", "/root/g3/real-worker")
+BRIDGE = os.environ.get("SERVO_BRIDGE_BIN", "/root/g0c/target-linux/debug/servo-bridge")
+MCP = os.environ.get("BROWSERD_MCP_BIN", "/root/g3/servo-core/target/debug/browserd-mcp")
+POOL_CTL = os.environ.get("POOL_CTL_BIN", "/root/g3/servo-core/target/debug/pool-ctl")
+BG_CLI = os.environ.get("BG_CLI_BIN", "/root/g3/browse-graph/target/debug/bg-cli")
 HUMAN = "human-socketpair-token"
-REGISTRY = ROOT + "/content-workers.txt"
-POOL_SPOOL = ROOT + "/pool-spool"
+REGISTRY = os.path.join(ROOT, "content-workers.txt")
+POOL_SPOOL = os.path.join(ROOT, "pool-spool")
 
 shutil.rmtree(ROOT, ignore_errors=True)
-os.makedirs(ROOT + "/www", exist_ok=True)
+os.makedirs(os.path.join(ROOT, "www"), exist_ok=True)
 os.makedirs(POOL_SPOOL, exist_ok=True)
-os.makedirs(ROOT + "/graph", exist_ok=True)
-with open(ROOT + "/www/page.html", "w") as f:
+os.makedirs(os.path.join(ROOT, "graph"), exist_ok=True)
+with open(os.path.join(ROOT, "www", "page.html"), "w") as f:
     f.write(
         "<!doctype html><html><head><title>Real Content Worker</title></head>"
         "<body><h1>真实内容子进程</h1><p>zenith-pool 管理 Servo Content Worker</p></body></html>"
@@ -39,7 +39,7 @@ with open(ROOT + "/www/page.html", "w") as f:
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
-        super().__init__(*a, directory=ROOT + "/www", **kw)
+        super().__init__(*a, directory=os.path.join(ROOT, "www"), **kw)
 
     def log_message(self, *a):
         pass
@@ -54,7 +54,7 @@ env["BROWSERD_SERVO_BRIDGE"] = BRIDGE
 env["SERVO_BRIDGE_MULTIPROCESS"] = "1"
 env["ZENITH_CONTENT_WORKER"] = BRIDGE
 env["ZENITH_POOL_REGISTRY"] = REGISTRY
-stderr_path = ROOT + "/mcp-stderr.log"
+stderr_path = os.path.join(ROOT, "mcp-stderr.log")
 stderr_file = open(stderr_path, "w")
 proc = subprocess.Popen(
     [MCP],
@@ -146,8 +146,8 @@ with open(stderr_path) as f:
 httpd.shutdown()
 
 print("--- bg-cli ingest pool-spool ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "ingest", POOL_SPOOL], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "ingest", POOL_SPOOL], check=False)
 print("--- bg-cli gaps ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "gaps"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "gaps"], check=False)
 print("--- bg-cli stats ---")
-subprocess.run([BG_CLI, "--root", ROOT + "/graph", "stats"], check=False)
+subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "stats"], check=False)
