@@ -1,0 +1,425 @@
+//! Gate 3 · `servo-bridge`：真实 Servo 无窗口 WebView 桥（stdio 行 JSON 协议）。
+//!
+//! 供 `browserd-mcp` 在 Linux（WSL2）上把 `navigate` / `semantic.get_tree` 接到真实 Servo：
+//! - 复用 `gate0a/probe-servo-run` 的 `HeadlessTileContext`（surfman Generic，无 winit 无窗口）；
+//! - 每行一个 JSON 请求，每行一个 JSON 响应：
+//!   - `{"id":1,"method":"navigate","url":"..."}` → `{ok, url, title, text, load_status}`
+//!   - `{"id":2,"method":"semantic.get_tree"}` → `{ok, nodes:[{node_id, role, name, value, bounds}], count}`
+//!   - `{"id":3,"method":"ping"}` / `{"id":4,"method":"shutdown"}`
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::io::{BufRead, Write};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use dpi::PhysicalSize;
+use euclid::Scale;
+use gleam::gl;
+use servo::{RenderingContext, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
+use surfman::{
+    Connection, ContextAttributeFlags, ContextAttributes, GLApi, GLVersion, SurfaceAccess,
+    SurfaceType,
+};
+use url::Url;
+use webrender_api::units::DeviceIntRect;
+
+// ---------------------------------------------------------------------------
+// HeadlessTileContext（与 gate0a/probe-servo-run 一致）
+// ---------------------------------------------------------------------------
+
+struct HeadlessTileContext {
+    gleam_gl: Rc<dyn gl::Gl>,
+    glow_gl: Arc<glow::Context>,
+    device: RefCell<surfman::Device>,
+    context: RefCell<surfman::Context>,
+    size: Cell<PhysicalSize<u32>>,
+}
+
+fn s<T, E: std::fmt::Debug>(r: Result<T, E>) -> Result<T, String> {
+    r.map_err(|e| format!("{e:?}"))
+}
+
+impl HeadlessTileContext {
+    fn new(width: u32, height: u32) -> Result<Self, String> {
+        let connection = s(Connection::new())?;
+        let adapter = s(connection.create_low_power_adapter())?;
+        let device = s(connection.create_device(&adapter))?;
+        let gl_api = connection.gl_api();
+
+        let flags = ContextAttributeFlags::ALPHA
+            | ContextAttributeFlags::DEPTH
+            | ContextAttributeFlags::STENCIL;
+        let version = match gl_api {
+            GLApi::GLES => GLVersion { major: 3, minor: 0 },
+            GLApi::GL => GLVersion { major: 3, minor: 2 },
+        };
+        let descriptor =
+            s(device.create_context_descriptor(&ContextAttributes { flags, version }))?;
+        let mut context = s(device.create_context(&descriptor, None))?;
+
+        let surface = s(device.create_surface(
+            &context,
+            SurfaceAccess::GPUOnly,
+            SurfaceType::Generic {
+                size: euclid::default::Size2D::new(width as i32, height as i32),
+            },
+        ))?;
+        s(device
+            .bind_surface_to_context(&mut context, surface)
+            .map_err(|(e, _)| e))?;
+        s(device.make_context_current(&context))?;
+
+        let gleam_gl: Rc<dyn gl::Gl> = match gl_api {
+            GLApi::GL => unsafe {
+                gl::GlFns::load_with(|name| device.get_proc_address(&context, name))
+            },
+            GLApi::GLES => unsafe {
+                gl::GlesFns::load_with(|name| device.get_proc_address(&context, name))
+            },
+        };
+        let glow_gl = unsafe {
+            glow::Context::from_loader_function(|name| device.get_proc_address(&context, name))
+        };
+
+        Ok(Self {
+            gleam_gl,
+            glow_gl: Arc::new(glow_gl),
+            device: RefCell::new(device),
+            context: RefCell::new(context),
+            size: Cell::new(PhysicalSize::new(width, height)),
+        })
+    }
+
+    fn current_framebuffer(&self) -> Option<u32> {
+        let device = self.device.borrow();
+        let context = self.context.borrow();
+        device
+            .context_surface_info(&context)
+            .ok()
+            .flatten()
+            .and_then(|info| info.framebuffer_object)
+            .map(|f| f.0.get())
+    }
+}
+
+impl RenderingContext for HeadlessTileContext {
+    fn prepare_for_rendering(&self) {
+        let fb = self.current_framebuffer().unwrap_or(0);
+        self.gleam_gl.bind_framebuffer(gl::FRAMEBUFFER, fb);
+    }
+
+    fn read_to_image(&self, source_rectangle: DeviceIntRect) -> Option<servo::RgbaImage> {
+        let fb = self.current_framebuffer().unwrap_or(0);
+        let gl = &self.gleam_gl;
+        gl.bind_framebuffer(gl::FRAMEBUFFER, fb);
+        gl.bind_vertex_array(0);
+
+        let w = source_rectangle.width().max(0) as usize;
+        let h = source_rectangle.height().max(0) as usize;
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let mut pixels = gl.read_pixels(
+            source_rectangle.min.x,
+            source_rectangle.min.y,
+            w as i32,
+            h as i32,
+            gl::RGBA,
+            gl::UNSIGNED_BYTE,
+        );
+        if pixels.len() < w * h * 4 {
+            return None;
+        }
+        let stride = w * 4;
+        for y in 0..h / 2 {
+            let (top, bottom) = pixels.split_at_mut((h - y - 1) * stride);
+            top[y * stride..(y + 1) * stride].swap_with_slice(&mut bottom[..stride]);
+        }
+        servo::RgbaImage::from_raw(w as u32, h as u32, pixels)
+    }
+
+    fn size(&self) -> PhysicalSize<u32> {
+        self.size.get()
+    }
+
+    fn resize(&self, size: PhysicalSize<u32>) {
+        let mut context = self.context.borrow_mut();
+        let result = self.device.borrow().resize_bound_surface(
+            &mut context,
+            euclid::default::Size2D::new(size.width as i32, size.height as i32),
+        );
+        match result {
+            Ok(()) => self.size.set(size),
+            Err(e) => eprintln!("[servo-bridge] resize_bound_surface({size:?}) failed: {e:?}"),
+        }
+    }
+
+    fn present(&self) {}
+
+    fn make_current(&self) -> Result<(), surfman::Error> {
+        let device = self.device.borrow();
+        let context = self.context.borrow();
+        device.make_context_current(&context)
+    }
+
+    fn gleam_gl_api(&self) -> Rc<dyn gl::Gl> {
+        self.gleam_gl.clone()
+    }
+
+    fn glow_gl_api(&self) -> Arc<glow::Context> {
+        self.glow_gl.clone()
+    }
+
+    fn connection(&self) -> Option<Connection> {
+        Some(self.device.borrow().connection())
+    }
+
+    fn adapter(&self) -> Option<surfman::Adapter> {
+        Some(self.device.borrow().adapter())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Delegate + 语义树快照
+// ---------------------------------------------------------------------------
+
+struct NoopWaker;
+
+impl servo::EventLoopWaker for NoopWaker {
+    fn clone_box(&self) -> Box<dyn servo::EventLoopWaker> {
+        Box::new(NoopWaker)
+    }
+    fn wake(&self) {}
+}
+
+struct BridgeDelegate {
+    frames: Cell<u32>,
+    dirty: Cell<bool>,
+    complete: Cell<bool>,
+    updates: Arc<Mutex<Vec<servo::accesskit::TreeUpdate>>>,
+}
+
+impl WebViewDelegate for BridgeDelegate {
+    fn notify_new_frame_ready(&self, _: WebView) {
+        self.frames.set(self.frames.get() + 1);
+        self.dirty.set(true);
+    }
+    fn notify_load_status_changed(&self, _: WebView, status: servo::LoadStatus) {
+        if format!("{status:?}") == "Complete" {
+            self.complete.set(true);
+        }
+    }
+    fn notify_accessibility_tree_update(&self, _: WebView, update: servo::accesskit::TreeUpdate) {
+        self.updates.lock().unwrap().push(update);
+    }
+}
+
+fn snapshot_nodes(updates: &[servo::accesskit::TreeUpdate]) -> Vec<serde_json::Value> {
+    let mut map: HashMap<String, serde_json::Value> = HashMap::new();
+    for update in updates {
+        for (id, node) in update.nodes.iter() {
+            let raw_id = format!("{id:?}");
+            let node_id = raw_id.trim_start_matches('#').to_string();
+            let bounds = node.bounds().map(|r| {
+                serde_json::json!({ "x0": r.x0, "y0": r.y0, "x1": r.x1, "y1": r.y1 })
+            });
+            map.insert(
+                raw_id,
+                serde_json::json!({
+                    "node_id": node_id,
+                    "role": format!("{:?}", node.role()),
+                    "name": node.label().unwrap_or(""),
+                    "value": node.value().unwrap_or(""),
+                    "bounds": bounds,
+                }),
+            );
+        }
+    }
+    let mut items: Vec<(String, serde_json::Value)> = map.into_iter().collect();
+    items.sort_by(|a, b| a.0.cmp(&b.0));
+    items.into_iter().map(|(_, v)| v).collect()
+}
+
+// ---------------------------------------------------------------------------
+// 事件循环驱动
+// ---------------------------------------------------------------------------
+
+fn spin(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+) {
+    servo.spin_event_loop();
+    if delegate.dirty.replace(false) {
+        webview.paint();
+        context.present();
+    }
+}
+
+fn handle_navigate(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let url_str = req.get("url").and_then(|u| u.as_str()).unwrap_or("");
+    let Ok(url) = Url::parse(url_str) else {
+        return serde_json::json!({ "id": id, "ok": false, "error": format!("invalid url: {url_str}") });
+    };
+    delegate.complete.set(false);
+    delegate.updates.lock().unwrap().clear();
+    webview.load(url);
+
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(25)
+        && !(delegate.complete.get() && delegate.frames.get() >= 2)
+    {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(5) && delegate.updates.lock().unwrap().is_empty() {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+
+    let text_slot: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let slot2 = text_slot.clone();
+    webview.evaluate_javascript(
+        "document.body ? document.body.innerText : ''",
+        move |r| {
+            let s = match r {
+                Ok(servo::JSValue::String(s)) => s,
+                Ok(other) => format!("{other:?}"),
+                Err(e) => format!("[js error] {e:?}"),
+            };
+            *slot2.lock().unwrap() = Some(s);
+        },
+    );
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(5) && text_slot.lock().unwrap().is_none() {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let text = text_slot.lock().unwrap().clone().unwrap_or_default();
+    let title = webview.page_title().unwrap_or_default();
+    let final_url = webview.url().map(|u| u.to_string()).unwrap_or_default();
+    let status = format!("{:?}", webview.load_status());
+    serde_json::json!({
+        "id": id,
+        "ok": true,
+        "url": final_url,
+        "title": title,
+        "text": text,
+        "load_status": status,
+    })
+}
+
+fn handle_semantic(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(200) {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let nodes = snapshot_nodes(&delegate.updates.lock().unwrap());
+    serde_json::json!({
+        "id": id,
+        "ok": true,
+        "nodes": nodes,
+        "count": nodes.len(),
+    })
+}
+
+fn main() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+
+    let (w, h) = (800u32, 600u32);
+    let context = match HeadlessTileContext::new(w, h) {
+        Ok(c) => Rc::new(c),
+        Err(e) => {
+            eprintln!("[servo-bridge] HeadlessTileContext failed: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    let mut prefs = servo::Preferences::default();
+    prefs.accessibility_enabled = true;
+    let servo = ServoBuilder::default()
+        .preferences(prefs)
+        .event_loop_waker(Box::new(NoopWaker))
+        .build();
+    let delegate = Rc::new(BridgeDelegate {
+        frames: Cell::new(0),
+        dirty: Cell::new(false),
+        complete: Cell::new(false),
+        updates: Arc::new(Mutex::new(Vec::new())),
+    });
+
+    let url = Url::parse("about:blank").expect("about:blank");
+    let rc: Rc<dyn RenderingContext> = context.clone();
+    let webview = WebViewBuilder::new(&servo, rc)
+        .url(url)
+        .hidpi_scale_factor(Scale::new(1.0))
+        .delegate(delegate.clone())
+        .build();
+
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(10) && !delegate.complete.get() {
+        spin(&servo, &webview, &context, &delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let _ = webview.set_accessibility_active(true);
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(5) && delegate.updates.lock().unwrap().is_empty() {
+        spin(&servo, &webview, &context, &delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    eprintln!("[servo-bridge] ready (accessibility tree active)");
+
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let req: serde_json::Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(e) => {
+                let _ = writeln!(
+                    stdout,
+                    "{}",
+                    serde_json::json!({ "id": null, "ok": false, "error": format!("bad json: {e}") })
+                );
+                let _ = stdout.flush();
+                continue;
+            }
+        };
+        let id = req.get("id").cloned().unwrap_or(serde_json::Value::Null);
+        let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
+        let resp = match method {
+            "ping" => serde_json::json!({ "id": id, "ok": true, "pong": true }),
+            "navigate" => handle_navigate(&servo, &webview, &context, &delegate, &req, &id),
+            "semantic.get_tree" => handle_semantic(&servo, &webview, &context, &delegate, &id),
+            "shutdown" => {
+                let _ = writeln!(stdout, "{}", serde_json::json!({ "id": id, "ok": true }));
+                let _ = stdout.flush();
+                break;
+            }
+            _ => serde_json::json!({ "id": id, "ok": false, "error": format!("unknown method: {method}") }),
+        };
+        let _ = writeln!(stdout, "{}", resp);
+        let _ = stdout.flush();
+    }
+}

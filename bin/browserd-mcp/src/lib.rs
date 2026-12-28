@@ -22,6 +22,9 @@ use zenith_ipc::{
     RpcRequest, SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
 };
 
+mod servo_bridge;
+pub use servo_bridge::ServoBridge;
+
 pub const ERR_PARSE: i64 = -32700;
 pub const ERR_INVALID_PARAMS: i64 = -32602;
 pub const ERR_TOKEN: i64 = -32001;
@@ -32,6 +35,7 @@ pub const ERR_NOT_FOUND: i64 = -32006;
 pub const ERR_EGRESS: i64 = -32007;
 pub const ERR_RESOURCE_EXHAUSTED: i64 = -32008;
 pub const ERR_SHM_FRAME: i64 = -32009;
+pub const ERR_SERVO_BRIDGE: i64 = -32010;
 
 /// 默认全局内存预算（1 GiB）与单会话默认占用（16 MiB）。
 pub const DEFAULT_MEMORY_BUDGET: u64 = 1 << 30;
@@ -94,6 +98,7 @@ pub struct Adapter {
     pub pool: Option<WorkerPool>,
     pub shm: SharedSlots,
     pub frame_validator: FrameValidator,
+    pub servo_bridge: Option<ServoBridge>,
     shm_violations: u32,
     inject_violation: bool,
     sessions: BTreeMap<String, Session>,
@@ -117,6 +122,7 @@ impl Adapter {
             pool: None,
             shm: SharedSlots::new(),
             frame_validator: FrameValidator::new(SEMANTIC_SCHEMA, 3),
+            servo_bridge: None,
             shm_violations: 0,
             inject_violation: false,
             sessions: BTreeMap::new(),
@@ -142,6 +148,17 @@ impl Adapter {
     pub fn with_worker_pool(mut self, pool: WorkerPool) -> Self {
         self.pool = Some(pool);
         self
+    }
+
+    /// 接入真实 Servo 无窗口 WebView 桥（gate3/servo-bridge）：navigate 与
+    /// semantic.get_tree 改由真实 WebView 执行并回填结果。
+    pub fn with_servo_bridge(mut self, bridge: ServoBridge) -> Self {
+        self.servo_bridge = Some(bridge);
+        self
+    }
+
+    pub fn servo_bridge_active(&self) -> bool {
+        self.servo_bridge.is_some()
     }
 
     pub fn with_spool(mut self, root: impl Into<PathBuf>, stream_id: &str, epoch: u64) -> std::io::Result<Self> {
@@ -559,12 +576,13 @@ impl Adapter {
         let url = req
             .param_str("url")
             .ok_or((ERR_INVALID_PARAMS, "url required".to_string()))?;
-        let title = req.param_str("title").unwrap_or_default();
-        let text = req.param_str("text").unwrap_or_default();
+        let mut title = req.param_str("title").unwrap_or_default().to_string();
+        let mut text = req.param_str("text").unwrap_or_default().to_string();
+        let mut effective_url = url.clone();
         let is_agent = matches!(cap, CapabilityToken::Agent { .. });
         let host = host_of(&url);
         let mut suspended_reason: Option<String> = None;
-        let mut owner_is_human = false;
+        let owner_is_human: bool;
         {
             let session = self
                 .sessions
@@ -584,11 +602,6 @@ impl Adapter {
                 let reason = format!("egress blocked: domain {host} not in SessionPolicy whitelist");
                 session.handoff_suspended = Some(reason.clone());
                 suspended_reason = Some(reason);
-            } else {
-                session.url = url.clone();
-                session.title = mask_secrets(&title);
-                session.history.push(url.clone());
-                owner_is_human = matches!(session.owner, Owner::Human);
             }
         }
         if let Some(reason) = suspended_reason {
@@ -599,6 +612,34 @@ impl Adapter {
                 },
             );
             return Err((ERR_EGRESS, reason));
+        }
+        // 真实 Servo 桥（可选）：navigate 由真实 WebView 执行并回填 title/text/url
+        if let Some(bridge) = self.servo_bridge.as_mut() {
+            let resp = bridge
+                .navigate(&url)
+                .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge navigate failed: {e}")))?;
+            if let Some(t) = resp.get("title").and_then(Value::as_str) {
+                if !t.is_empty() {
+                    title = t.to_string();
+                }
+            }
+            if let Some(t) = resp.get("text").and_then(Value::as_str) {
+                if !t.is_empty() {
+                    text = t.to_string();
+                }
+            }
+            if let Some(u) = resp.get("url").and_then(Value::as_str) {
+                if !u.is_empty() {
+                    effective_url = u.to_string();
+                }
+            }
+        }
+        {
+            let session = self.sessions.get_mut(&sid).expect("session checked above");
+            session.url = effective_url.clone();
+            session.title = mask_secrets(&title);
+            session.history.push(effective_url.clone());
+            owner_is_human = matches!(session.owner, Owner::Human);
         }
         let _ = self.arbiter.set_render(
             &sid,
@@ -613,7 +654,7 @@ impl Adapter {
         let root_id = format!("#{}", self.node_counter);
         // 契约三：返回给 Agent 的语义树同样脱敏（密钥/Token/密码/卡号）
         let nodes = vec![
-            json!({"node_id": root_id, "role": "RootWebArea", "name": mask_secrets(&title), "url": mask_secrets(&url)}),
+            json!({"node_id": root_id, "role": "RootWebArea", "name": mask_secrets(&title), "url": mask_secrets(&effective_url)}),
             json!({"node_id": format!("{root_id}-t"), "role": "StaticText", "name": mask_secrets(&text)}),
         ];
         let (epoch, policy, parent) = {
@@ -631,7 +672,7 @@ impl Adapter {
             let disp = filter_page(
                 &dpolicy,
                 &node_id,
-                &url,
+                &effective_url,
                 &title,
                 &text,
                 &dom_fields,
@@ -646,7 +687,7 @@ impl Adapter {
         }
         Ok(json!({
             "navigated": true,
-            "url": url,
+            "url": effective_url,
             "lease_epoch": self.cp.lease_epoch,
             "nodes": self.sessions.get(&sid).map(|s| s.semantic_nodes.len()).unwrap_or(0),
         }))
@@ -687,6 +728,54 @@ impl Adapter {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        // 真实 Servo 桥（可选）：从真实 WebView 无障碍树取语义树并回填会话
+        if self.servo_bridge.is_some() {
+            let resp = self
+                .servo_bridge
+                .as_mut()
+                .expect("checked above")
+                .semantic_tree()
+                .map_err(|e| {
+                    (ERR_SERVO_BRIDGE, format!("servo bridge semantic.get_tree failed: {e}"))
+                })?;
+            let url = {
+                let session = self
+                    .sessions
+                    .get(&sid)
+                    .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+                session.url.clone()
+            };
+            let root_id = format!("#{}", self.node_counter);
+            let bridge_nodes = resp
+                .get("nodes")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let mut nodes: Vec<Value> = Vec::with_capacity(bridge_nodes.len());
+            for (i, n) in bridge_nodes.iter().enumerate() {
+                let role = n.get("role").and_then(Value::as_str).unwrap_or("Unknown");
+                let name = n.get("name").and_then(Value::as_str).unwrap_or("");
+                let value = n.get("value").and_then(Value::as_str).unwrap_or("");
+                let label = if !name.is_empty() { name } else { value };
+                let mut node = json!({
+                    "node_id": format!("{root_id}-{i}"),
+                    "role": role,
+                    "name": mask_secrets(label),
+                });
+                if i == 0 || role == "RootWebArea" {
+                    node["url"] = json!(mask_secrets(&url));
+                }
+                if let Some(b) = n.get("bounds") {
+                    if !b.is_null() {
+                        node["bounds"] = b.clone();
+                    }
+                }
+                nodes.push(node);
+            }
+            if let Some(s) = self.sessions.get_mut(&sid) {
+                s.semantic_nodes = nodes;
+            }
+        }
         let (url, title, nodes) = {
             let session = self
                 .sessions

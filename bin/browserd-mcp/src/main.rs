@@ -8,10 +8,12 @@
 //! - `BROWSERD_SPOOL`（可选：Spool 根目录；配置后 `navigate` 经出口脱敏写入 Spool）
 //! - `BROWSERD_STREAM`（默认 `mcp-a7`）
 //! - `BROWSERD_EPOCH`（默认 `1`）
+//! - `BROWSERD_SERVO_BRIDGE`（可选：真实 Servo 无窗口桥可执行文件路径；配置后
+//!   `navigate` / `semantic.get_tree` 由真实 WebView 执行）
 
 use std::io::{self, BufRead, Write};
 
-use browserd_mcp::{default_registry, Adapter};
+use browserd_mcp::{default_registry, Adapter, ServoBridge};
 
 fn env_or(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
@@ -39,6 +41,18 @@ fn main() {
                     std::process::exit(1);
                 },
             };
+        }
+    }
+
+    if let Ok(bridge_path) = std::env::var("BROWSERD_SERVO_BRIDGE") {
+        if !bridge_path.is_empty() {
+            match ServoBridge::spawn(&bridge_path) {
+                Ok(bridge) => adapter = adapter.with_servo_bridge(bridge),
+                Err(e) => {
+                    eprintln!("browserd-mcp: servo bridge spawn failed ({bridge_path}): {e}");
+                    std::process::exit(1);
+                },
+            }
         }
     }
 
