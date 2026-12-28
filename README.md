@@ -1,7 +1,7 @@
 # servo-core · 工作文件夹
 
 > **项目一**：面向管线级重构与人机共驾的多进程浏览器内核
-> **状态**：已立项（v3.4）·　**Gate 0a ✔ 通过**（2026-12-27）　|　**Gate 0b ✔ 通过**（B0–B4）　|　**Gate 0c ✔ 通过**：C0/C1a/C1b/C3a/C4a ☑、C3 真 Servo 强杀 ☑（fork 版，`gate0c/c3/`）、C4 真 Servo 热轮换 ☑（fork 版，`gate0c/c4/`）、C2 macOS Seatbelt ☑（CI，`gate0c/c2/`）→ **Gate 0 全通**
+> **状态**：已立项（v3.4）·　**Gate 0a ✔ 通过**（2026-12-27）　|　**Gate 0b ✔ 通过**（B0–B4）　|　**Gate 0c ✔ 通过**：C0/C1a/C1b/C3a/C4a ☑、C3 真 Servo 强杀 ☑（fork 版，`gate0c/c3/`）、C4 真 Servo 热轮换 ☑（fork 版，`gate0c/c4/`）、C2 macOS Seatbelt ☑（CI，`gate0c/c2/`）→ **Gate 0 全通**　|　**Gate 1 ✔ 通过**（2026-12-28）：G1/G2/G3a/G3b/G4/G5 全过，详 [`gate1/探针清单.md`](gate1/探针清单.md)
 > **立项书**：[立项说明书.md](立项说明书.md)　|　**Gate 0a 探针清单**：[gate0a/探针清单.md](gate0a/探针清单.md)　|　总书：[co-driving-browser/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md](https://github.com/xyykmkefke/co-driving-browser/blob/main/00-总书/个人人机共驾浏览器集群-立项总书-v3.4.md)
 
 - **交付形态**：Rust 核心库 Workspace（供 `human-shell` 静态链接） + 独立沙箱内容子进程二进制 `servo-content-worker`
@@ -35,8 +35,8 @@ tests/gate0b/                  # SHM 违约子进程用例 + 0px 测量器
 2. **Gate 0b ✔ 通过**（2026-12-27）：B0/B1 0px 几何等价（`max_dev=0.000000px`）、B2 DisplayList 截断绘制归零、B3/B4 令牌双缓冲 SHM + 违约写槽 0 panic → [gate0b/探针清单.md](gate0b/探针清单.md) §7。
 3. **Gate 0c ✔ 通过（2026-12-28）**（[gate0c/探针清单.md](gate0c/探针清单.md)）：Linux 侧 C0/C1a/C1b/C3/C4 + C3a/C4a；macOS 侧 C2（`gate0c/c2/`，CI `macos-latest` macOS 26 arm64，`sandbox_init` + `sandbox_check` 证据）。**→ Gate 0 全通（0a/0b/0c）**。
 4. **总书 6.4 最小端到端（真实 Servo 语义树）✔ 跑通（2026-12-28）**：`tools/emit_spool.py` 复用 fork 探针 `gate0b-probe.exe --capture <A|B> attached` 的真实语义树，按 `browse-graph/docs/spool-format.md` 写 Envelope + CRC32（含契约三出口前置脱敏）→ 真 `bg-cli.exe ingest` → `ledger.jsonl` + CAS + FTS5 → `bg-cli search 语义树` 命中 2 个真实 VisitNode、1 条 LINK_CLICK 因果边；重复 ingest `skipped_acked=3`、`rebuild missing_cas=0`。正式 Spool 写入器归 `crates/zenith-ipc`。
-5. **Gate 1 进行中（2026-12-28）**：已建 `crates/zenith-ipc` + `bin/browserd-mcp-test`；G1（ACL 矩阵）、G2（写三元组/幂等/lease 抢占）、G3a（SessionPolicy/TrustedInputValue）、G4（入口脱敏）、G5（Rust SpoolWriter → 真 `bg-cli` 闭环）全过，见 [`gate1/探针清单.md`](gate1/探针清单.md) §4；**G3b（fork 原生 `SetTrustedInputValue` 入口）待做**，Gate 1 暂未判全通。
-6. 后续：Gate 1 收口（G3b）→ Gate 2（外壳交互与安全检索底座）。
+5. **Gate 1 ✔ 通过（2026-12-28）**：已建 `crates/zenith-ipc` + `bin/browserd-mcp-test`；G1（ACL 矩阵）、G2（写三元组/幂等/lease 抢占）、G3a（SessionPolicy/TrustedInputValue）、G3b（fork 原生 `SetTrustedInputValue` 入口，提交 `21bcc1547`，补丁 `gate1/g3b/g3b.patch`）、G4（入口脱敏）、G5（Rust SpoolWriter → 真 `bg-cli` 闭环）全过，见 [`gate1/探针清单.md`](gate1/探针清单.md) §4。
+6. 后续：Gate 2（外壳交互与安全检索底座）。
 
 > 止损：总书 6.3 —— 触发即按表执行，一次复盘（≤ 30 分钟），不追加投入。
 

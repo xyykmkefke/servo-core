@@ -1,10 +1,10 @@
 # fork 补丁存档（Gate 0a / 0b / 0c 的 fork 改动）
 
 **上游基线**：`servo/servo` tag **`v0.9.0`** → commit `d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`
-**fork 分支**：`gate0a-p6p7`（从 v0.9.0 起 **7 个提交**：Windows 侧 3 个 + WSL 侧 4 个：C1b、C3、C4、C2）
+**fork 分支**：`gate0a-p6p7`（从 v0.9.0 起 **8 个提交**：Windows 侧 3 个 + WSL 侧 5 个：C1b、C3、C4、C2、G3b）
 **工作副本（在工作区外，临时目录，随时可能没了）**：
 - Windows：`C:/tmp/g0-fork/servo` → 到 `a0d9025ef`
-- WSL2：`/root/g0c/servo` → 到 `2dc06be78`（多 C1b、C3、C4、C2 四个提交）
+- WSL2：`/root/g0c/servo` → 到 `21bcc1547`（多 C1b、C3、C4、C2、G3b 五个提交）
 
 **为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
 
@@ -19,6 +19,7 @@
 | 5 | `32a09231c` | gate0c **C3**：content 进程死后忘掉死 `EventLoop`（`process_manager` 打 `ScriptEventLoopId` 标签 + `handle_process_removed`）+ `handle_send_error` 忽略死 loop 的管线（不再盖崩溃页） | `../gate0c/c3/c3.patch` |
 | 6 | `e87edf145` | gate0c **C4**：预热备用池 `standby_event_loops`（`EventLoop::spawn` + `about:blank` pipeline，`GATE0C_C4_STANDBY`）+ `get_or_create_event_loop_for_new_pipeline` 取备用 loop | `../gate0c/c4/c4.patch` |
 | 7 | `2dc06be78` | gate0c **C2**：macOS Seatbelt（`gate0c_macos.rs`，`sandbox_init` + `(deny default)` 白名单；`create_sandbox()` 加 `target_os="macos"` 分支，含 aarch64） | `../gate0c/c2/c2.patch` |
+| 8 | `21bcc1547` | gate1 **G3b**：原生 `SetTrustedInputValue` 入口（`WebView::set_trusted_input_value` → Constellation → ScriptThread → `HTMLInputElement::set_trusted_value`，`embedder_trusted` 标记、跳过页面 JS setter、`SecretString` 用后清零；语义树里受信任输入的值脱敏为 `[TRUSTED_INPUT]`）+ 集成测试 `components/servo/tests/trusted_input.rs` | `../gate1/g3b/g3b.patch` |
 
 前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）。
 
@@ -37,6 +38,7 @@ git apply < ../gate0c/c1b/c1b.patch        # 只在需要 C1b 时（Linux 侧）
 git am < ../gate0c/c3/c3.patch             # C3 崩溃轮换（在 C1b 之上）
 git am < ../gate0c/c4/c4.patch             # C4 预热备用池（在 C3 之上）
 git am < ../gate0c/c2/c2.patch             # C2 macOS Seatbelt（在 C4 之上；或单独在 C1b 之上）
+git am < ../gate1/g3b/g3b.patch            # G3b 原生 SetTrustedInputValue 入口（在 C2 之上）
 # webrender：
 #   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
 #   [patch.crates-io] webrender = { path = "../webrender-patch" }

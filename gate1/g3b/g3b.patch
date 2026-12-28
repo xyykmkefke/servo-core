@@ -1,0 +1,678 @@
+From 21bcc1547102326f6af147e6eac17cde5dd2d52e Mon Sep 17 00:00:00 2001
+From: gate0c-probe <gate0c@local>
+Date: Mon, 28 Dec 2026 15:53:46 +0800
+Subject: [PATCH] gate1 G3b: native SetTrustedInputValue entry
+ (embedder_trusted, JS setter bypass, semantic tree redaction)
+
+---
+ components/constellation/constellation.rs     |  30 ++-
+ components/constellation/tracing.rs           |   1 +
+ .../accessibility/accessibility_node.rs       |   9 +-
+ .../accessibility/accessibility_tree.rs       |   5 +
+ components/layout/layout_impl.rs              |   6 +
+ .../html/form_controls/htmlinputelement.rs    |  19 ++
+ components/script/dom/window/window.rs        |  10 +
+ components/script/event_loop/script_thread.rs |  34 ++-
+ .../script/layout_dom/servo_layout_node.rs    |  16 ++
+ components/script/messaging.rs                |   1 +
+ components/servo/tests/trusted_input.rs       | 203 ++++++++++++++++++
+ components/servo/webview.rs                   |  20 +-
+ components/shared/constellation/lib.rs        |  33 +++
+ components/shared/layout/lib.rs               |   3 +
+ components/shared/script/lib.rs               |   7 +-
+ 15 files changed, 388 insertions(+), 9 deletions(-)
+ create mode 100755 components/servo/tests/trusted_input.rs
+
+diff --git a/components/constellation/constellation.rs b/components/constellation/constellation.rs
+index b2ac7d23c..f6b50f078 100644
+--- a/components/constellation/constellation.rs
++++ b/components/constellation/constellation.rs
+@@ -168,7 +168,7 @@ use servo_constellation_traits::{
+     PortMessageTask, PortTransferInfo, RemoteFocusOperation, SWManagerSenders,
+     ScreenshotReadinessResponse, ScriptToConstellationMessage, ScrollStateUpdate,
+     ServiceWorkerAlgorithm, ServiceWorkerManagerFactory, ServiceWorkerManagerMsg, ServiceWorkerMsg,
+-    SessionHistoryTraversalRequest, StructuredSerializedData, TargetSnapshotParams,
++    SecretString, SessionHistoryTraversalRequest, StructuredSerializedData, TargetSnapshotParams,
+     TraversalDirection, UserContentManagerAction, WindowSizeType, WorkerAnimationFrameTick,
+ };
+ use servo_url::{Host, ImmutableOrigin, ServoUrl};
+@@ -1637,6 +1637,9 @@ where
+             EmbedderToConstellationMessage::ForwardAccessibilityAction(action_request) => {
+                 self.forward_accessibility_action(action_request);
+             },
++            EmbedderToConstellationMessage::SetTrustedInputValue(webview_id, node_id, secret) => {
++                self.handle_set_trusted_input_value(webview_id, node_id, secret);
++            },
+             EmbedderToConstellationMessage::ClearSessionHistory(webview_id) => {
+                 self.handle_clear_session_history(webview_id);
+             },
+@@ -3542,6 +3545,31 @@ where
+         );
+     }
+ 
++    /// Gate 1 G3b: forward `SetTrustedInputValue` to the focused frame of the `WebView`.
++    fn handle_set_trusted_input_value(
++        &mut self,
++        webview_id: WebViewId,
++        node_id: u64,
++        secret: SecretString,
++    ) {
++        let Some(webview) = self.webviews.get(&webview_id) else {
++            return;
++        };
++        let browsing_context_id = webview.focused_browsing_context_id;
++        let Some(pipeline_id) = self
++            .browsing_contexts
++            .get(&browsing_context_id)
++            .map(|browsing_context| browsing_context.pipeline_id)
++        else {
++            return;
++        };
++        self.send_message_to_pipeline(
++            pipeline_id,
++            ScriptThreadMessage::SetTrustedInputValue(pipeline_id, node_id, secret),
++            "SetTrustedInputValue failed: sending message to pipeline failed.",
++        );
++    }
++
+     fn handle_clear_session_history(&mut self, webview_id: WebViewId) {
+         let Some(webview) = self.webviews.get_mut(&webview_id) else {
+             return;
+diff --git a/components/constellation/tracing.rs b/components/constellation/tracing.rs
+index 9483c5d11..9fe01b3a1 100644
+--- a/components/constellation/tracing.rs
++++ b/components/constellation/tracing.rs
+@@ -82,6 +82,7 @@ mod from_embedder {
+                 Self::UpdatePinchZoomInfos(..) => target!("UpdatePinchZoomInfos"),
+                 Self::SetAccessibilityActive(..) => target!("SetAccessibilityActive"),
+                 Self::ForwardAccessibilityAction(..) => target!("ForwardAccessibilityAction"),
++                Self::SetTrustedInputValue(..) => target!("SetTrustedInputValue"),
+                 Self::ClearSessionHistory(..) => target!("ClearHistory"),
+                 Self::SetNetworkOnlineState(..) => target!("SetNetworkOnlineState"),
+                 Self::StoreCacheToDisk(..) => target!("StoreCacheToDisk"),
+diff --git a/components/layout/accessibility/accessibility_node.rs b/components/layout/accessibility/accessibility_node.rs
+index 58fa129bd..5296adac1 100644
+--- a/components/layout/accessibility/accessibility_node.rs
++++ b/components/layout/accessibility/accessibility_node.rs
+@@ -428,7 +428,14 @@ impl AccessibilityNode {
+             {
+                 trace!("node text content = {rendered_text:?}");
+                 // FIXME: this should take into account editing selection units (grapheme clusters?)
+-                local_damage.insert(self.set_value(rendered_text.as_str()));
++                // Gate 1 G3b: never expose a value injected via `SetTrustedInputValue` in the
++                // semantic tree (and therefore never in the Spool).
++                let value = if dom_node.is_in_embedder_trusted_input() {
++                    "[TRUSTED_INPUT]"
++                } else {
++                    rendered_text.as_str()
++                };
++                local_damage.insert(self.set_value(value));
+                 local_damage.insert(self.clear_hidden());
+             } else {
+                 local_damage.insert(self.set_hidden());
+diff --git a/components/layout/accessibility/accessibility_tree.rs b/components/layout/accessibility/accessibility_tree.rs
+index 36874f9c3..29abef6a1 100644
+--- a/components/layout/accessibility/accessibility_tree.rs
++++ b/components/layout/accessibility/accessibility_tree.rs
+@@ -582,6 +582,11 @@ impl AccessibilityTree {
+         self.opaque_node_to_id.get(&opaque).cloned()
+     }
+ 
++    /// Gate 1 G3b: resolve an AccessKit node id to its DOM node.
++    pub(crate) fn opaque_node_for_id(&self, id: NodeId) -> Option<OpaqueNode> {
++        self.id_to_opaque_node.get(&id).copied()
++    }
++
+     pub(crate) fn embedder_epoch(&self) -> Epoch {
+         self.embedder_epoch
+     }
+diff --git a/components/layout/layout_impl.rs b/components/layout/layout_impl.rs
+index 0b656c9a3..97b45aad8 100644
+--- a/components/layout/layout_impl.rs
++++ b/components/layout/layout_impl.rs
+@@ -579,6 +579,12 @@ impl Layout for LayoutThread {
+         })
+     }
+ 
++    fn resolve_accessibility_node(&self, node_id: accesskit::NodeId) -> Option<OpaqueNode> {
++        let accessibility_tree = self.accessibility_tree.borrow();
++        let accessibility_tree = accessibility_tree.as_ref()?;
++        accessibility_tree.opaque_node_for_id(node_id)
++    }
++
+     #[servo_tracing::instrument(skip_all)]
+     fn query_resolved_font_style(
+         &self,
+diff --git a/components/script/dom/html/form_controls/htmlinputelement.rs b/components/script/dom/html/form_controls/htmlinputelement.rs
+index fb89f1125..bf7636186 100644
+--- a/components/script/dom/html/form_controls/htmlinputelement.rs
++++ b/components/script/dom/html/form_controls/htmlinputelement.rs
+@@ -140,6 +140,9 @@ pub(crate) struct HTMLInputElement {
+     pending_webdriver_response: RefCell<Option<Box<PendingWebDriverResponse>>>,
+     /// <https://html.spec.whatwg.org/multipage/#concept-input-value-dirty-flag>
+     value_dirty: Cell<bool>,
++    /// Gate 1 G3b: whether the current value was injected via the native
++    /// `SetTrustedInputValue` entry (never exposed in the semantic tree / Spool).
++    embedder_trusted: Cell<bool>,
+     /// <https://html.spec.whatwg.org/multipage/#concept-fe-value>
+     internal_value: DomRefCell<TracedDOMString>,
+     /// <https://html.spec.whatwg.org/multipage/#user-validity>
+@@ -201,6 +204,7 @@ impl HTMLInputElement {
+                 },
+             )),
+             value_dirty: Cell::new(false),
++            embedder_trusted: Cell::new(false),
+             internal_value: Default::default(),
+             user_validity: Cell::new(false),
+             changed_by_user_while_focused: Cell::new(false),
+@@ -1037,6 +1041,7 @@ impl HTMLInputElement {
+         mut value: DOMString,
+         changed_by_user: bool,
+     ) -> ErrorResult {
++        self.embedder_trusted.set(false);
+         match self.value_mode() {
+             ValueMode::Value => {
+                 {
+@@ -1103,6 +1108,15 @@ impl HTMLInputElement {
+     pub(crate) fn internal_value(&self) -> TracedDOMString {
+         self.internal_value.borrow().clone()
+     }
++
++    /// Gate 1 G3b: native `SetTrustedInputValue` setter. Writes the value directly into the
++    /// DOM without invoking page JS setter hooks and marks the element as embedder-trusted so
++    /// the value never enters the visible input history or the semantic tree / Spool.
++    pub(crate) fn set_trusted_value(&self, cx: &mut JSContext, value: &str) {
++        let _ = self.set_value(cx, DOMString::from(value), false);
++        self.embedder_trusted.set(true);
++    }
++
+ }
+ 
+ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
+@@ -1119,6 +1133,11 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
+         self.unsafe_get().size.get()
+     }
+ 
++    /// Gate 1 G3b: whether this input's value was injected via `SetTrustedInputValue`.
++    pub(crate) fn is_embedder_trusted_for_layout(self) -> bool {
++        self.unsafe_get().embedder_trusted.get()
++    }
++
+     pub(crate) fn selection_for_layout(self) -> Option<RangeAny<Utf32CodeUnits>> {
+         let element = self.unsafe_get();
+         if !element.is_textual_or_password.get() {
+diff --git a/components/script/dom/window/window.rs b/components/script/dom/window/window.rs
+index 8627df2b1..9541800a3 100644
+--- a/components/script/dom/window/window.rs
++++ b/components/script/dom/window/window.rs
+@@ -3344,6 +3344,16 @@ impl Window {
+         self.layout.borrow().query_accesskit_node(element)
+     }
+ 
++    /// Gate 1 G3b: resolve an AccessKit node id from the semantic tree to its DOM node.
++    pub(crate) fn resolve_accessibility_node(
++        &self,
++        cx: &mut JSContext,
++        node_id: accesskit::NodeId,
++    ) -> Option<OpaqueNode> {
++        self.layout_reflow(cx, QueryMsg::AccessKitNodeQuery);
++        self.layout.borrow().resolve_accessibility_node(node_id)
++    }
++
+     /// If the given |browsing_context_id| refers to an `<iframe>` that is an element
+     /// in this [`Window`] and that `<iframe>` has been laid out, return its size.
+     /// Otherwise, return `None`.
+diff --git a/components/script/event_loop/script_thread.rs b/components/script/event_loop/script_thread.rs
+index be6202515..e3a433025 100644
+--- a/components/script/event_loop/script_thread.rs
++++ b/components/script/event_loop/script_thread.rs
+@@ -105,8 +105,8 @@ use servo_constellation_traits::{
+ use servo_constellation_traits::{
+     LoadData, LoadOrigin, NavigationHistoryBehavior, PaintMetricEvent, RemoteFocusOperation,
+     ScreenshotReadinessResponse, ScriptToConstellationChan, ScriptToConstellationMessage,
+-    ScrollStateUpdate, ServiceWorkerState, StructuredSerializedData, TargetSnapshotParams,
+-    WindowSizeType,
++    ScrollStateUpdate, SecretString, ServiceWorkerState, StructuredSerializedData,
++    TargetSnapshotParams, WindowSizeType,
+ };
+ use servo_url::{ImmutableOrigin, MutableOrigin, OriginSnapshot, ServoUrl};
+ use smallvec::SmallVec;
+@@ -142,9 +142,10 @@ use crate::dom::document::focus::FocusableArea;
+ use crate::dom::document::{AbortReason, Document, HasBrowsingContext, IsHTMLDocument};
+ use crate::dom::element::Element;
+ use crate::dom::globalscope::GlobalScope;
++use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
+ use crate::dom::html::htmliframeelement::{HTMLIFrameElement, IframeContext, ProcessingMode};
+ use crate::dom::node::focus::FocusTrigger;
+-use crate::dom::node::{Node, NodeTraits};
++use crate::dom::node::{Node, NodeTraits, from_untrusted_node_address};
+ use crate::dom::servoparser::{ParserContext, ServoParser};
+ #[cfg(feature = "devtools")]
+ use crate::dom::types::DebuggerGlobalScope;
+@@ -2017,6 +2018,9 @@ impl ScriptThread {
+             ScriptThreadMessage::ForwardAccessibilityAction(pipeline_id, action_request) => {
+                 self.forward_accessibility_action(pipeline_id, action_request);
+             },
++            ScriptThreadMessage::SetTrustedInputValue(pipeline_id, node_id, secret) => {
++                self.handle_set_trusted_input_value(cx, pipeline_id, node_id, secret);
++            },
+             ScriptThreadMessage::TriggerGarbageCollection => unsafe {
+                 JS_GC(cx, GCReason::API);
+             },
+@@ -3991,6 +3995,30 @@ impl ScriptThread {
+             .set_accessibility_active(active, epoch);
+     }
+ 
++    /// Gate 1 G3b: native `SetTrustedInputValue` — write a protected credential value
++    /// directly into the target `HTMLInputElement` without invoking page JS setter hooks.
++    fn handle_set_trusted_input_value(
++        &self,
++        cx: &mut JSContext,
++        pipeline_id: PipelineId,
++        node_id: u64,
++        secret: SecretString,
++    ) {
++        let Some(document) = self.documents.borrow().find_document(pipeline_id) else {
++            return;
++        };
++        let window = document.window();
++        let Some(opaque) = window.resolve_accessibility_node(cx, accesskit::NodeId::from(node_id))
++        else {
++            return;
++        };
++        let target = unsafe { from_untrusted_node_address(opaque.into()) };
++        let Some(input) = target.downcast::<HTMLInputElement>() else {
++            return;
++        };
++        input.set_trusted_value(cx, secret.expose());
++    }
++
+     /// See the docs for [`ScriptThreadMessage::ForwardAccessibilityAction`].
+     fn forward_accessibility_action(
+         &self,
+diff --git a/components/script/layout_dom/servo_layout_node.rs b/components/script/layout_dom/servo_layout_node.rs
+index b364b8b11..491678145 100644
+--- a/components/script/layout_dom/servo_layout_node.rs
++++ b/components/script/layout_dom/servo_layout_node.rs
+@@ -28,6 +28,7 @@ use style::selector_parser::PseudoElement;
+ use super::ServoLayoutElement;
+ use crate::dom::bindings::root::LayoutDom;
+ use crate::dom::element::Element;
++use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
+ use crate::dom::layout_dom::NodeTypeIdWrapper;
+ use crate::dom::node::{Node, NodeFlags};
+ use crate::layout_dom::{
+@@ -63,6 +64,21 @@ unsafe impl Send for ServoLayoutNode<'_> {}
+ unsafe impl Sync for ServoLayoutNode<'_> {}
+ 
+ impl<'dom> ServoLayoutNode<'dom> {
++    /// Gate 1 G3b: whether this node is inside the user-agent shadow tree of an
++    /// `HTMLInputElement` whose value was injected via `SetTrustedInputValue`.
++    pub fn is_in_embedder_trusted_input(&self) -> bool {
++        let mut node = self.node;
++        while let Some(parent) = node.composed_parent_node_ref() {
++            if let Some(element) = parent.downcast::<Element>() &&
++                let Some(input) = element.downcast::<HTMLInputElement>()
++            {
++                return input.is_embedder_trusted_for_layout();
++            }
++            node = parent;
++        }
++        false
++    }
++
+     /// Create a new [`ServoLayoutNode`] for this given [`TrustedNodeAddress`].
+     ///
+     /// # Safety
+diff --git a/components/script/messaging.rs b/components/script/messaging.rs
+index c33b978c3..18268bbb3 100644
+--- a/components/script/messaging.rs
++++ b/components/script/messaging.rs
+@@ -115,6 +115,7 @@ impl MixedMessage {
+                 ScriptThreadMessage::UpdatePinchZoomInfos(id, _) => Some(*id),
+                 ScriptThreadMessage::SetAccessibilityActive(..) => None,
+                 ScriptThreadMessage::ForwardAccessibilityAction(id, _) => Some(*id),
++                ScriptThreadMessage::SetTrustedInputValue(id, ..) => Some(*id),
+                 ScriptThreadMessage::TriggerGarbageCollection => None,
+                 ScriptThreadMessage::SetNetworkOnlineState(_) => None,
+             },
+diff --git a/components/servo/tests/trusted_input.rs b/components/servo/tests/trusted_input.rs
+new file mode 100755
+index 000000000..f99249546
+--- /dev/null
++++ b/components/servo/tests/trusted_input.rs
+@@ -0,0 +1,203 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++//! Gate 1 G3b: native `SetTrustedInputValue` integration test.
++//!
++//! Verifies that the native entry writes the protected credential value directly into the
++//! target `HTMLInputElement` (page JS can read `.value`, page JS setter hooks are skipped),
++//! that the value never appears in the semantic tree (and therefore never in the Spool),
++//! and that the text input's semantic value is redacted to `[TRUSTED_INPUT]`.
++
++mod common;
++
++use std::collections::HashMap;
++use std::rc::Rc;
++use std::time::Duration;
++
++use accesskit::{NodeId, Role, TreeUpdate};
++use servo::{JSValue, LoadStatus, Preferences, WebViewBuilder};
++use url::Url;
++
++use crate::common::{ServoTest, WebViewDelegateImpl, evaluate_javascript};
++
++const PASSWORD_SECRET: &str = "SuperSecret123";
++const TEXT_SECRET: &str = "TopSecretUser";
++const TRUSTED_LABEL: &str = "[TRUSTED_INPUT]";
++
++struct Snapshot {
++    nodes: HashMap<NodeId, accesskit::Node>,
++    parents: HashMap<NodeId, NodeId>,
++}
++
++impl Snapshot {
++    fn from_updates(updates: &[TreeUpdate]) -> Self {
++        let mut nodes = HashMap::new();
++        for update in updates {
++            for (id, node) in update.nodes.iter() {
++                nodes.insert(*id, node.clone());
++            }
++        }
++        let mut parents = HashMap::new();
++        for (id, node) in &nodes {
++            for child in node.children() {
++                parents.insert(*child, *id);
++            }
++        }
++        Self { nodes, parents }
++    }
++
++    fn find_text_run(&self, value: &str) -> Option<NodeId> {
++        self.nodes.iter().find_map(|(id, node)| {
++            (node.role() == Role::TextRun && node.value() == Some(value)).then_some(*id)
++        })
++    }
++
++    fn count_text_runs(&self, value: &str) -> usize {
++        self.nodes
++            .values()
++            .filter(|node| node.role() == Role::TextRun && node.value() == Some(value))
++            .count()
++    }
++
++    /// The input element is the ancestor of the input's shadow-DOM text run whose parent is
++    /// the document's `RootWebArea` (the `<body>`).
++    fn input_node_id(&self, text_run_value: &str) -> NodeId {
++        let mut node = self
++            .find_text_run(text_run_value)
++            .unwrap_or_else(|| panic!("no TextRun with value {text_run_value:?}"));
++        while let Some(&parent) = self.parents.get(&node) {
++            if self.nodes.get(&parent).map(|node| node.role()) == Some(Role::RootWebArea) {
++                return node;
++            }
++            node = parent;
++        }
++        panic!("no input ancestor under RootWebArea");
++    }
++
++    fn assert_no_secret(&self) {
++        for node in self.nodes.values() {
++            if let Some(value) = node.value() {
++                assert!(
++                    !value.contains(PASSWORD_SECRET),
++                    "password secret leaked into the semantic tree: {value:?}"
++                );
++                assert!(
++                    !value.contains(TEXT_SECRET),
++                    "text secret leaked into the semantic tree: {value:?}"
++                );
++            }
++        }
++    }
++}
++
++fn build_test() -> ServoTest {
++    ServoTest::new_with_builder(|builder| {
++        let mut preferences = Preferences::default();
++        preferences.accessibility_enabled = true;
++        builder.preferences(preferences)
++    })
++}
++
++fn wait_for_snapshot(
++    servo_test: &ServoTest,
++    delegate: &Rc<WebViewDelegateImpl>,
++    predicate: impl Fn(&Snapshot) -> bool,
++) -> Snapshot {
++    for _ in 0..600 {
++        servo_test.spin(|| delegate.last_accesskit_tree_updates.borrow().is_empty());
++        let updates = delegate.last_accesskit_tree_updates.borrow().clone();
++        if !updates.is_empty() {
++            let snapshot = Snapshot::from_updates(&updates);
++            if predicate(&snapshot) {
++                return snapshot;
++            }
++        }
++        std::thread::sleep(Duration::from_millis(5));
++    }
++    let updates = delegate.last_accesskit_tree_updates.borrow().clone();
++    let snapshot = Snapshot::from_updates(&updates);
++    let mut dump: Vec<String> = snapshot
++        .nodes
++        .iter()
++        .map(|(id, node)| format!("{id:?} {:?} value={:?}", node.role(), node.value()))
++        .collect();
++    dump.sort();
++    panic!(
++        "timed out waiting for the accessibility tree condition; updates={} nodes={}\n{}",
++        updates.len(),
++        snapshot.nodes.len(),
++        dump.join("\n")
++    );
++}
++
++#[test]
++fn test_set_trusted_input_value_native_entry() {
++    let servo_test = build_test();
++    let delegate = Rc::new(WebViewDelegateImpl::default());
++    let html = "<!doctype html><html><body>\
++        <input type='password' id='pw' value='init'>\
++        <input type='text' id='user' value='v'>\
++        <script>\
++        window.__hookCalled = false;\
++        var pw = document.getElementById('pw');\
++        var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');\
++        Object.defineProperty(pw, 'value', {\
++            get: function() { return desc.get.call(this); },\
++            set: function(v) { window.__hookCalled = true; desc.set.call(this, v); }\
++        });\
++        </script></body></html>";
++    let url = Url::parse(&format!("data:text/html,{html}")).unwrap();
++    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
++        .delegate(delegate.clone())
++        .url(url)
++        .build();
++    webview.set_accessibility_active(true);
++    servo_test.spin(|| webview.load_status() != LoadStatus::Complete);
++
++    // The password input's shadow-DOM text is masked with bullets (4 chars for "init").
++    let initial_bullets = "\u{25CF}".repeat("init".chars().count());
++    let snapshot = wait_for_snapshot(&servo_test, &delegate, |snapshot| {
++        snapshot.find_text_run(&initial_bullets).is_some() &&
++            snapshot.find_text_run("v").is_some()
++    });
++    let pw_node = snapshot.input_node_id(&initial_bullets);
++    let user_node = snapshot.input_node_id("v");
++
++    // Native entry: inject protected credential values into both inputs.
++    webview.set_trusted_input_value(pw_node.0, PASSWORD_SECRET);
++    webview.set_trusted_input_value(user_node.0, TEXT_SECRET);
++
++    // The page's own JS can still read `.value` (normal browser security model).
++    let pw_value = evaluate_javascript(
++        &servo_test,
++        webview.clone(),
++        "document.getElementById('pw').value",
++    );
++    assert_eq!(pw_value, Ok(JSValue::String(PASSWORD_SECRET.into())));
++    let user_value = evaluate_javascript(
++        &servo_test,
++        webview.clone(),
++        "document.getElementById('user').value",
++    );
++    assert_eq!(user_value, Ok(JSValue::String(TEXT_SECRET.into())));
++
++    // Page JS setter hooks were skipped by the native setter.
++    let hook_called = evaluate_javascript(&servo_test, webview.clone(), "window.__hookCalled");
++    assert_eq!(hook_called, Ok(JSValue::Boolean(false)));
++
++    // The semantic tree never exposes the secret; both trusted inputs are redacted.
++    let snapshot = wait_for_snapshot(&servo_test, &delegate, |snapshot| {
++        snapshot.count_text_runs(TRUSTED_LABEL) == 2
++    });
++    snapshot.assert_no_secret();
++    assert_eq!(
++        snapshot.count_text_runs(TRUSTED_LABEL),
++        2,
++        "both trusted input values should be redacted to [TRUSTED_INPUT] in the semantic tree"
++    );
++    assert!(
++        snapshot.find_text_run(&"\u{25CF}".repeat(PASSWORD_SECRET.chars().count())).is_none(),
++        "the password input's semantic value must not expose its length via bullets"
++    );
++}
+diff --git a/components/servo/webview.rs b/components/servo/webview.rs
+index b32196722..3e91b1bb6 100644
+--- a/components/servo/webview.rs
++++ b/components/servo/webview.rs
+@@ -27,8 +27,8 @@ use servo_base::generic_channel::GenericSender;
+ use servo_base::id::WebViewId;
+ use servo_config::pref;
+ use servo_constellation_traits::{
+-    EmbedderToConstellationMessage, HistoryTraversalSource, SessionHistoryTraversalRequest,
+-    TraversalDirection,
++    EmbedderToConstellationMessage, HistoryTraversalSource, SecretString,
++    SessionHistoryTraversalRequest, TraversalDirection,
+ };
+ use servo_geometry::DeviceIndependentPixel;
+ use servo_url::ServoUrl;
+@@ -356,6 +356,22 @@ impl WebView {
+             .set_detached_semantic(id.painter_id(), detached);
+     }
+ 
++    /// Gate 1 G3b: native `SetTrustedInputValue` entry.
++    ///
++    /// Injects a protected credential value into the form control identified by `node_id`
++    /// (an AccessKit node id from the semantic tree) in the focused frame of this [`WebView`].
++    /// The value is written directly into the DOM without invoking page JS setter hooks, is
++    /// marked `embedder_trusted`, and never enters the visible input history or Spool.
++    pub fn set_trusted_input_value(&self, node_id: u64, value: &str) {
++        self.servo().constellation_proxy().send(
++            EmbedderToConstellationMessage::SetTrustedInputValue(
++                self.id(),
++                node_id,
++                SecretString::new(value),
++            ),
++        );
++    }
++
+     /// Get the load status for the page that is currently loading or loaded in this [`WebView`].
+     ///
+     /// The embedder can use [`WebViewDelegate::notify_load_status_changed`] to subscribe
+diff --git a/components/shared/constellation/lib.rs b/components/shared/constellation/lib.rs
+index ca8ca343e..5db57cf5e 100644
+--- a/components/shared/constellation/lib.rs
++++ b/components/shared/constellation/lib.rs
+@@ -43,6 +43,36 @@ use strum::IntoStaticStr;
+ use webrender_api::units::LayoutVector2D;
+ use webrender_api::{ExternalScrollId, ImageKey};
+ 
++/// Gate 1 G3b: a protected credential value for the native `SetTrustedInputValue`
++/// entry. The buffer is zeroed on drop and never printed.
++#[derive(Clone, Deserialize, Serialize)]
++pub struct SecretString(Vec<u8>);
++
++impl SecretString {
++    /// Create a new [`SecretString`] from a string slice.
++    pub fn new(value: impl AsRef<str>) -> Self {
++        Self(value.as_ref().as_bytes().to_vec())
++    }
++
++    /// Borrow the secret for the native `HTMLInputElement` setter.
++    pub fn expose(&self) -> &str {
++        std::str::from_utf8(&self.0).unwrap_or_default()
++    }
++}
++
++impl Drop for SecretString {
++    fn drop(&mut self) {
++        use zeroize::Zeroize;
++        self.0.zeroize();
++    }
++}
++
++impl fmt::Debug for SecretString {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.write_str("[TRUSTED_INPUT]")
++    }
++}
++
+ /// Messages to the Constellation from the embedding layer, whether from `ServoRenderer` or
+ /// from `libservo` itself.
+ #[derive(IntoStaticStr)]
+@@ -121,6 +151,9 @@ pub enum EmbedderToConstellationMessage {
+     SetAccessibilityActive(WebViewId, bool),
+     /// Forward an incoming [`accesskit::ActionRequest`] to the correct pipeline.
+     ForwardAccessibilityAction(ActionRequest),
++    /// Gate 1 G3b: inject a protected credential value into the form control with the given
++    /// AccessKit node id in the focused frame of the `WebView`.
++    SetTrustedInputValue(WebViewId, u64, SecretString),
+     /// Clears the session history for the `WebView` with the given `WebViewId`, leaving
+     /// the `WebView` with only the current URL in its session history.
+     ClearSessionHistory(WebViewId),
+diff --git a/components/shared/layout/lib.rs b/components/shared/layout/lib.rs
+index 5df85609b..67d3d6ab1 100644
+--- a/components/shared/layout/lib.rs
++++ b/components/shared/layout/lib.rs
+@@ -399,6 +399,9 @@ pub trait Layout {
+ 
+     fn query_accesskit_node(&self, node: TrustedNodeAddress) -> Option<accesskit::Node>;
+ 
++    /// Gate 1 G3b: resolve an AccessKit node id from the semantic tree to its DOM node.
++    fn resolve_accessibility_node(&self, node_id: accesskit::NodeId) -> Option<OpaqueNode>;
++
+     fn query_resolved_font_style(
+         &self,
+         node: TrustedNodeAddress,
+diff --git a/components/shared/script/lib.rs b/components/shared/script/lib.rs
+index d847c2b20..db351966f 100644
+--- a/components/shared/script/lib.rs
++++ b/components/shared/script/lib.rs
+@@ -50,8 +50,8 @@ use servo_canvas_traits::webgl::WebGLPipeline;
+ use servo_config::prefs::PrefValue;
+ use servo_constellation_traits::{
+     KeyboardScroll, LoadData, NavigationHistoryBehavior, PaintMetricEvent, RemoteFocusOperation,
+-    ScriptToConstellationSender, ScrollStateUpdate, ServiceWorkerState, StructuredSerializedData,
+-    TargetSnapshotParams, WindowSizeType,
++    ScriptToConstellationSender, ScrollStateUpdate, SecretString, ServiceWorkerState,
++    StructuredSerializedData, TargetSnapshotParams, WindowSizeType,
+ };
+ use servo_url::{ImmutableOrigin, OriginSnapshot, ServoUrl};
+ use storage_traits::StorageThreads;
+@@ -356,6 +356,9 @@ pub enum ScriptThreadMessage {
+     SetAccessibilityActive(PipelineId, bool, Epoch),
+     /// Forward the given [`accesskit::ActionRequest`] to the given pipeline.
+     ForwardAccessibilityAction(PipelineId, ActionRequest),
++    /// Gate 1 G3b: inject a protected credential value into the form control with the given
++    /// AccessKit node id in the given pipeline.
++    SetTrustedInputValue(PipelineId, u64, SecretString),
+     /// Force a garbage collection in this script thread.
+     TriggerGarbageCollection,
+     /// Inform the `ScriptThread` that the embedder has indicated that the network has gone
+-- 
+2.43.0
+

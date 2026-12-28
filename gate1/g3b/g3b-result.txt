@@ -1,0 +1,15 @@
+# Gate 1 G3b 实测记录（2026-12-28，WSL2 /root/g0c/servo，分支 gate0a-p6p7，提交 21bcc1547）
+
+## 集成测试（cargo test -p servo --test trusted_input）
+running 1 test
+test test_set_trusted_input_value_native_entry ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+TEST_EXIT=0
+
+## servoshell 构建
+    Finished `dev` profile [unoptimized] target(s) in 1m 24s
+BUILD_EXIT=0
+
+## 回归（accessibility 测试逐条单跑，Opts 为进程级单例）
+test_basic_accessibility_update ... ok
+test_accessibility_text_change ... ok
