@@ -25,6 +25,7 @@ name = "browserd-mcp"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "zenith-arbiter",
  "zenith-ipc",
 ]
 
@@ -245,6 +246,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "zenith-arbiter"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "zenith-ipc"
 version = "0.1.0"
 dependencies = [
@@ -254,6 +263,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "zenith-pool"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zenith-ipc",
+]
+
+[[package]]
+name = "zenith-shm"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
 ]
 
 [[package]]

@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
 use zenith_ipc::{
     filter_page, CapabilityToken, ControlPlane, DesensitizePolicy, DomField, RpcRequest,
     SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
@@ -27,6 +28,11 @@ pub const ERR_DOMAIN: i64 = -32004;
 pub const ERR_HANDOFF: i64 = -32005;
 pub const ERR_NOT_FOUND: i64 = -32006;
 pub const ERR_EGRESS: i64 = -32007;
+pub const ERR_RESOURCE_EXHAUSTED: i64 = -32008;
+
+/// 默认全局内存预算（1 GiB）与单会话默认占用（16 MiB）。
+pub const DEFAULT_MEMORY_BUDGET: u64 = 1 << 30;
+pub const DEFAULT_SESSION_BYTES: u64 = 16 << 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -77,6 +83,7 @@ pub struct AuditEntry {
 pub struct Adapter {
     pub tokens: TokenRegistry,
     pub cp: ControlPlane,
+    pub arbiter: MemoryArbiter,
     sessions: BTreeMap<String, Session>,
     audit: Vec<AuditEntry>,
     replay: HashMap<WriteTriplet, Value>,
@@ -94,6 +101,7 @@ impl Adapter {
         Self {
             tokens,
             cp: ControlPlane::new(),
+            arbiter: MemoryArbiter::new(DEFAULT_MEMORY_BUDGET),
             sessions: BTreeMap::new(),
             audit: Vec::new(),
             replay: HashMap::new(),
@@ -105,6 +113,11 @@ impl Adapter {
             evicted: Vec::new(),
             node_counter: 0,
         }
+    }
+
+    pub fn with_memory_budget(mut self, budget: u64) -> Self {
+        self.arbiter = MemoryArbiter::new(budget);
+        self
     }
 
     pub fn with_spool(mut self, root: impl Into<PathBuf>, stream_id: &str, epoch: u64) -> std::io::Result<Self> {
@@ -258,7 +271,13 @@ impl Adapter {
                     .as_ref()
                     .and_then(|root| SpoolWriter::read_ack(root, &self.spool_stream))
                     .map(|(e, s)| json!({"producer_epoch": e, "event_seq": s}));
-                Ok(json!({"next_seq": next_seq, "ack": ack}))
+                let memory = json!({
+                    "budget": self.arbiter.budget(),
+                    "in_use": self.arbiter.in_use(),
+                    "sessions": self.arbiter.sessions().count(),
+                    "evicted": self.arbiter.evicted().len(),
+                });
+                Ok(json!({"next_seq": next_seq, "ack": ack, "memory": memory}))
             },
             other => Err((ERR_INVALID_PARAMS, format!("unknown method: {other}"))),
         }
@@ -306,12 +325,48 @@ impl Adapter {
             storage_partition: format!("partition-{sid}"),
             causal_parent: None,
         };
+        let bytes = req.param_u64("bytes").unwrap_or(DEFAULT_SESSION_BYTES);
+        let render = if matches!(owner, Owner::Human) {
+            RenderState::AttachedVisible
+        } else {
+            RenderState::DetachedSemantic
+        };
+        let lease = match &owner {
+            Owner::Human => LeaseState::HumanOwned,
+            Owner::Agent(a) => LeaseState::AgentOwned { agent_id: a.clone() },
+            Owner::Unowned => LeaseState::Unowned,
+        };
+        let evicted_before = self.arbiter.evicted().len();
+        self.arbiter
+            .request_new_session(record_of(&session), render, lease, bytes)
+            .map_err(|e| match e {
+                ArbiterError::ResourceExhausted {
+                    requested,
+                    budget,
+                    in_use,
+                } => (
+                    ERR_RESOURCE_EXHAUSTED,
+                    format!("ResourceExhausted: requested={requested} budget={budget} in_use={in_use}"),
+                ),
+                other => (ERR_INVALID_PARAMS, format!("{other:?}")),
+            })?;
+        // 仲裁器自动冷驱逐的会话在适配器侧同步标记为 Cold-Evicted
+        let newly_evicted: Vec<String> = self.arbiter.evicted()[evicted_before..]
+            .iter()
+            .map(|r| r.session_id.clone())
+            .collect();
+        for id in newly_evicted {
+            if let Some(s) = self.sessions.get_mut(&id) {
+                s.evicted = true;
+            }
+        }
         self.sessions.insert(sid.clone(), session);
         Ok(json!({
             "session_id": sid,
             "lease_epoch": epoch,
             "owner": owner.label(),
             "policy": policy_json(&policy),
+            "bytes": bytes,
         }))
     }
 
@@ -346,6 +401,7 @@ impl Adapter {
         if self.sessions.remove(&sid).is_none() {
             return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
         }
+        let _ = self.arbiter.remove(&sid);
         Ok(json!({"closed": true, "session_id": sid}))
     }
 
@@ -365,6 +421,8 @@ impl Adapter {
         let text = req.param_str("text").unwrap_or_default();
         let is_agent = matches!(cap, CapabilityToken::Agent { .. });
         let host = host_of(&url);
+        let mut suspended_reason: Option<String> = None;
+        let mut owner_is_human = false;
         {
             let session = self
                 .sessions
@@ -383,12 +441,32 @@ impl Adapter {
                 // 出口 PEP：Agent-Owned 会话越出 SessionPolicy 域白名单 → 挂起为 Handoff-Suspended
                 let reason = format!("egress blocked: domain {host} not in SessionPolicy whitelist");
                 session.handoff_suspended = Some(reason.clone());
-                return Err((ERR_EGRESS, reason));
+                suspended_reason = Some(reason);
+            } else {
+                session.url = url.clone();
+                session.title = title.clone();
+                session.history.push(url.clone());
+                owner_is_human = matches!(session.owner, Owner::Human);
             }
-            session.url = url.clone();
-            session.title = title.clone();
-            session.history.push(url.clone());
         }
+        if let Some(reason) = suspended_reason {
+            let _ = self.arbiter.set_lease(
+                &sid,
+                LeaseState::HandoffSuspended {
+                    reason: reason.clone(),
+                },
+            );
+            return Err((ERR_EGRESS, reason));
+        }
+        let _ = self.arbiter.set_render(
+            &sid,
+            if owner_is_human {
+                RenderState::AttachedVisible
+            } else {
+                RenderState::DetachedSemantic
+            },
+        );
+        let _ = self.arbiter.touch(&sid);
         self.node_counter += 1;
         let root_id = format!("#{}", self.node_counter);
         let nodes = vec![
@@ -499,6 +577,18 @@ impl Adapter {
         }
         session.owner = owner.clone();
         session.lease_epoch = epoch;
+        let lease = match &owner {
+            Owner::Agent(a) => LeaseState::AgentOwned { agent_id: a.clone() },
+            _ => LeaseState::HumanOwned,
+        };
+        let render = if matches!(owner, Owner::Human) {
+            RenderState::AttachedVisible
+        } else {
+            RenderState::DetachedSemantic
+        };
+        let _ = self.arbiter.set_lease(&sid, lease);
+        let _ = self.arbiter.set_render(&sid, render);
+        let _ = self.arbiter.touch(&sid);
         Ok(json!({"session_id": sid, "owner": owner.label(), "lease_epoch": epoch}))
     }
 
@@ -514,6 +604,9 @@ impl Adapter {
         let was_suspended = session.handoff_suspended.take().is_some();
         session.owner = Owner::Human;
         session.lease_epoch = epoch;
+        let _ = self.arbiter.set_lease(&sid, LeaseState::HumanOwned);
+        let _ = self.arbiter.set_render(&sid, RenderState::AttachedVisible);
+        let _ = self.arbiter.touch(&sid);
         Ok(json!({"released": true, "session_id": sid, "was_suspended": was_suspended, "owner": "human"}))
     }
 
@@ -521,27 +614,22 @@ impl Adapter {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
-        let record = {
-            let session = self
-                .sessions
-                .get_mut(&sid)
-                .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
-            session.evicted = true;
-            json!({
-                "session_id": session.session_id,
-                "url": session.url,
-                "scroll_x": 0.0,
-                "scroll_y": session.scroll_y,
-                "viewport_w": session.viewport.0,
-                "viewport_h": session.viewport.1,
-                "dpr": session.dpr,
-                "page_zoom": session.page_zoom,
-                "storage_partition": session.storage_partition,
-                "causal_parent": session.causal_parent,
-            })
+        if !self.sessions.contains_key(&sid) {
+            return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
+        }
+        let record = match self.arbiter.evict_cold(&sid) {
+            Ok(r) => r,
+            Err(ArbiterError::NotFound { .. }) => {
+                return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
+            },
+            Err(e) => return Err((ERR_INVALID_PARAMS, format!("{e:?}"))),
         };
-        self.evicted.push(record.clone());
-        Ok(json!({"evicted": record}))
+        if let Some(s) = self.sessions.get_mut(&sid) {
+            s.evicted = true;
+        }
+        let value = serde_json::to_value(&record).unwrap_or(Value::Null);
+        self.evicted.push(value.clone());
+        Ok(json!({"evicted": value}))
     }
 
     fn policy_set_session(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
@@ -655,6 +743,21 @@ fn policy_json(p: &SessionPolicy) -> Value {
         "trusted_input_enabled": p.trusted_input_enabled,
         "interrupt_watchdog_enabled": p.interrupt_watchdog_enabled,
     })
+}
+
+fn record_of(s: &Session) -> EvictedSessionRecord {
+    EvictedSessionRecord {
+        session_id: s.session_id.clone(),
+        url: s.url.clone(),
+        scroll_x: 0.0,
+        scroll_y: s.scroll_y,
+        viewport_w: s.viewport.0,
+        viewport_h: s.viewport.1,
+        dpr: s.dpr,
+        page_zoom: s.page_zoom,
+        storage_partition: s.storage_partition.clone(),
+        causal_parent: s.causal_parent.clone(),
+    }
 }
 
 fn host_of(url: &str) -> String {

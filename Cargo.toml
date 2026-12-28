@@ -2,6 +2,9 @@
 resolver = "2"
 members = [
     "crates/zenith-ipc",
+    "crates/zenith-arbiter",
+    "crates/zenith-shm",
+    "crates/zenith-pool",
     "bin/browserd-mcp-test",
     "bin/browserd-mcp",
 ]

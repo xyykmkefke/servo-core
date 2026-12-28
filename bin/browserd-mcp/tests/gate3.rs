@@ -2,8 +2,12 @@
 
 use std::fs;
 
-use browserd_mcp::{default_registry, Adapter, ERR_EGRESS, ERR_FORBIDDEN, ERR_HANDOFF, ERR_INVALID_PARAMS, ERR_TOKEN};
+use browserd_mcp::{
+    default_registry, Adapter, ERR_EGRESS, ERR_FORBIDDEN, ERR_HANDOFF, ERR_INVALID_PARAMS,
+    ERR_RESOURCE_EXHAUSTED, ERR_TOKEN,
+};
 use serde_json::{json, Value};
+use zenith_arbiter::{LeaseState, RenderState};
 use zenith_ipc::CapabilityToken;
 
 const HUMAN: &str = "human-socketpair-token";
@@ -357,6 +361,75 @@ fn spool_export_desensitized_and_status() {
     assert!(r["result"]["ack"].is_null());
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn memory_backpressure_and_cold_eviction() {
+    let tokens = default_registry(AGENT, HUMAN, "a7", &["agent-a7-s1".to_string()]);
+    let mut a = Adapter::new(tokens).with_memory_budget(1000);
+    let r = call(
+        &mut a,
+        1,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "s1", "lease_epoch": 1, "request_id": "c1", "bytes": 400}),
+    );
+    assert_eq!(r["result"]["bytes"], json!(400));
+    call(
+        &mut a,
+        2,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "s2", "lease_epoch": 1, "request_id": "c2", "bytes": 400}),
+    );
+    // 全为 AttachedVisible / HumanOwned → 背压 -32008，且不提交任何驱逐
+    let r = call(
+        &mut a,
+        3,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "s3", "lease_epoch": 1, "request_id": "c3", "bytes": 300}),
+    );
+    assert_eq!(err_code(&r), ERR_RESOURCE_EXHAUSTED);
+    assert_eq!(a.arbiter.in_use(), 800);
+    assert!(a.arbiter.evicted().is_empty());
+
+    // s2 变为后台空闲（Detached-Semantic + Unowned）→ 新会话按 LRU 驱逐 s2
+    a.arbiter.set_render("s2", RenderState::DetachedSemantic).unwrap();
+    a.arbiter.set_lease("s2", LeaseState::Unowned).unwrap();
+    let r = call(
+        &mut a,
+        4,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "s3", "lease_epoch": 1, "request_id": "c4", "bytes": 300}),
+    );
+    assert_eq!(r["result"]["session_id"], json!("s3"));
+    assert_eq!(a.arbiter.evicted().len(), 1);
+    assert_eq!(a.arbiter.evicted()[0].session_id, "s2");
+    assert!(a.sessions()["s2"].evicted);
+
+    // spool.status 带内存统计
+    let r = call(&mut a, 5, "spool.status", json!({"_capability_token": HUMAN}));
+    assert_eq!(r["result"]["memory"]["budget"], json!(1000));
+    assert_eq!(r["result"]["memory"]["in_use"], json!(700));
+    assert_eq!(r["result"]["memory"]["evicted"], json!(1));
+
+    // 显式 session.evict_cold 走仲裁器
+    let r = call(
+        &mut a,
+        6,
+        "session.evict_cold",
+        json!({"_capability_token": HUMAN, "session_id": "s1", "lease_epoch": 1, "request_id": "e1"}),
+    );
+    assert_eq!(r["result"]["evicted"]["session_id"], json!("s1"));
+    assert_eq!(a.arbiter.in_use(), 300);
+
+    // session.close 释放内存
+    let r = call(
+        &mut a,
+        7,
+        "session.close",
+        json!({"_capability_token": HUMAN, "session_id": "s3", "lease_epoch": 1, "request_id": "x1"}),
+    );
+    assert_eq!(r["result"]["closed"], json!(true));
+    assert_eq!(a.arbiter.in_use(), 0);
 }
 
 #[test]

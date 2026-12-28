@@ -9,4 +9,5 @@ path = "src/main.rs"
 
 [dependencies]
 zenith-ipc = { path = "../../crates/zenith-ipc" }
+zenith-arbiter = { path = "../../crates/zenith-arbiter" }
 serde_json = "1"
