@@ -1,0 +1,15 @@
+[package]
+name = "chaos-suite"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "chaos-suite"
+path = "src/main.rs"
+
+[dependencies]
+zenith-arbiter = { path = "../../crates/zenith-arbiter" }
+zenith-ipc = { path = "../../crates/zenith-ipc" }
+zenith-pool = { path = "../../crates/zenith-pool" }
+zenith-shm = { path = "../../crates/zenith-shm" }
+serde_json = "1"

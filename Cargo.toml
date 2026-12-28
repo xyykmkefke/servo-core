@@ -7,6 +7,7 @@ members = [
     "crates/zenith-pool",
     "bin/browserd-mcp-test",
     "bin/browserd-mcp",
+    "bin/chaos-suite",
 ]
 
 [profile.dev]
