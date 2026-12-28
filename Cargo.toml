@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/zenith-ipc",
+    "bin/browserd-mcp-test",
+]
+
+[profile.dev]
+debug = 0
