@@ -579,6 +579,7 @@ impl Adapter {
         let mut title = req.param_str("title").unwrap_or_default().to_string();
         let mut text = req.param_str("text").unwrap_or_default().to_string();
         let mut effective_url = url.clone();
+        let mut bridge_load_status: Option<String> = None;
         let is_agent = matches!(cap, CapabilityToken::Agent { .. });
         let host = host_of(&url);
         let mut suspended_reason: Option<String> = None;
@@ -633,6 +634,10 @@ impl Adapter {
                     effective_url = u.to_string();
                 }
             }
+            bridge_load_status = resp
+                .get("load_status")
+                .and_then(Value::as_str)
+                .map(|s| s.to_string());
         }
         {
             let session = self.sessions.get_mut(&sid).expect("session checked above");
@@ -685,12 +690,17 @@ impl Adapter {
                 .append_disposition(disp)
                 .map_err(|e| (ERR_INVALID_PARAMS, format!("spool write failed: {e}")))?;
         }
-        Ok(json!({
+        let mut result = json!({
             "navigated": true,
             "url": effective_url,
+            "title": title,
             "lease_epoch": self.cp.lease_epoch,
             "nodes": self.sessions.get(&sid).map(|s| s.semantic_nodes.len()).unwrap_or(0),
-        }))
+        });
+        if let Some(status) = bridge_load_status {
+            result["load_status"] = json!(status);
+        }
+        Ok(result)
     }
 
     fn step_action(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {

@@ -209,3 +209,90 @@ impl Drop for WorkerPool {
         self.shutdown();
     }
 }
+
+/// 真实 Servo 内容子进程池：由 `ZENITH_POOL_REGISTRY` 注册表（每行 `<pid> <token>`）驱动。
+///
+/// 内容子进程启动时把自身 PID 追加到注册表；`kill_and_rotate` 强杀真实内容进程，
+/// 为旧 epoch 写 `GAP_MARKER` 并递增 `producer_epoch`（servo constellation 在下次导航时
+/// 重新拉起内容进程）。该池使用独立 Spool stream，不与 `WorkerPool` 的 mock-worker 混用。
+pub struct RealContentPool {
+    registry_path: PathBuf,
+    spool_root: PathBuf,
+    stream_id: String,
+    epoch: u64,
+    last_seq: u64,
+    gaps: Vec<(u64, u64, u64)>,
+    rotations: u32,
+}
+
+impl RealContentPool {
+    pub fn new(
+        registry_path: impl Into<PathBuf>,
+        spool_root: &Path,
+        stream_id: &str,
+        initial_epoch: u64,
+    ) -> Self {
+        Self {
+            registry_path: registry_path.into(),
+            spool_root: spool_root.to_path_buf(),
+            stream_id: stream_id.to_string(),
+            epoch: initial_epoch,
+            last_seq: 0,
+            gaps: Vec::new(),
+            rotations: 0,
+        }
+    }
+
+    /// 读取注册表中的内容子进程 PID（去重、保持出现顺序）。
+    pub fn discover(&self) -> io::Result<Vec<u32>> {
+        let text = match std::fs::read_to_string(&self.registry_path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e),
+        };
+        let mut pids = Vec::new();
+        for line in text.lines() {
+            if let Some(pid) = line
+                .split_whitespace()
+                .next()
+                .and_then(|p| p.parse::<u32>().ok())
+            {
+                if !pids.contains(&pid) {
+                    pids.push(pid);
+                }
+            }
+        }
+        Ok(pids)
+    }
+
+    /// 强杀指定真实内容进程并轮换：写 `GAP_MARKER`、递增 `producer_epoch`。
+    /// 返回 `(old_epoch, new_epoch)`。
+    pub fn kill_and_rotate(&mut self, pid: u32) -> io::Result<(u64, u64)> {
+        let _ = Command::new("kill")
+            .args(["-9", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let old_epoch = self.epoch;
+        let lost_from = self.last_seq + 1;
+        let lost_to = self.last_seq + 1;
+        let mut writer = SpoolWriter::new(&self.spool_root, &self.stream_id, old_epoch)?;
+        writer.append_gap(lost_from, lost_to)?;
+        self.gaps.push((old_epoch, lost_from, lost_to));
+        self.epoch += 1;
+        self.rotations += 1;
+        Ok((old_epoch, self.epoch))
+    }
+
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    pub fn gaps(&self) -> &[(u64, u64, u64)] {
+        &self.gaps
+    }
+
+    pub fn rotations(&self) -> u32 {
+        self.rotations
+    }
+}

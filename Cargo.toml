@@ -8,6 +8,7 @@ members = [
     "bin/browserd-mcp-test",
     "bin/browserd-mcp",
     "bin/chaos-suite",
+    "bin/pool-ctl",
 ]
 
 [profile.dev]

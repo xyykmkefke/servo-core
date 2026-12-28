@@ -380,6 +380,19 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(pos) = args.iter().position(|a| a == "--content-process") {
         if let Some(token) = args.get(pos + 1) {
+            // zenith-pool 真实内容子进程注册表：每行 `<pid> <token>`
+            if let Ok(reg) = std::env::var("ZENITH_POOL_REGISTRY") {
+                if !reg.is_empty() {
+                    if let Ok(mut f) = std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&reg)
+                    {
+                        use std::io::Write;
+                        let _ = writeln!(f, "{} {}", std::process::id(), token);
+                    }
+                }
+            }
             servo::run_content_process(token.clone());
             return;
         }

@@ -106,3 +106,35 @@ fn rotate_uses_prewarmed_spare_with_new_epoch() {
     pool.shutdown();
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn real_content_pool_discovers_registry_and_rotates_with_gap_marker() {
+    let base = tmp("real");
+    let spool = base.join("spool");
+    let reg = base.join("workers.txt");
+    fs::write(&reg, "12345 tok-a\n67890 tok-b\n12345 tok-a\n").unwrap();
+    let mut pool = zenith_pool::RealContentPool::new(&reg, &spool, "pool-real", 1);
+    assert_eq!(pool.discover().unwrap(), vec![12345, 67890]);
+    let (old, new) = pool.kill_and_rotate(12345).unwrap();
+    assert_eq!((old, new), (1, 2));
+    assert_eq!(pool.epoch(), 2);
+    assert_eq!(pool.rotations(), 1);
+    assert_eq!(pool.gaps(), &[(1, 1, 1)]);
+    let mut lines: Vec<Value> = Vec::new();
+    for entry in fs::read_dir(spool.join("pool-real")).unwrap() {
+        let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+        for l in text.lines() {
+            lines.push(serde_json::from_str(l).unwrap());
+        }
+    }
+    let gap = lines
+        .iter()
+        .find(|e| e["kind"] == "gap_marker")
+        .expect("gap_marker written");
+    assert_eq!(gap["producer_epoch"], 1);
+    assert_eq!(gap["body"]["from_seq"], 1);
+    assert_eq!(gap["body"]["to_seq"], 1);
+    let missing = zenith_pool::RealContentPool::new(base.join("nope.txt"), &spool, "pool-real", 1);
+    assert!(missing.discover().unwrap().is_empty());
+    let _ = fs::remove_dir_all(&base);
+}

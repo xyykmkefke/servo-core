@@ -1,0 +1,8 @@
+[package]
+name = "pool-ctl"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+zenith-pool = { path = "../../crates/zenith-pool" }
+serde_json = "1"
