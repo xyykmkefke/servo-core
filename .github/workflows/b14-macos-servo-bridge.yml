@@ -1,0 +1,62 @@
+name: b14-macos-servo-bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/b14-macos-servo-bridge.yml"]
+
+jobs:
+  build-and-e2e:
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: clone servo v0.9.0 + gate0c/gate1/gate3 patches
+        run: |
+          set -e
+          git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
+          cd servo
+          git config user.email ci@local
+          git config user.name ci
+          awk '/^diff --git/{f=1} f' ../gate0c/c1b/c1b.patch > /tmp/c1b.diff
+          git apply --exclude=Cargo.lock /tmp/c1b.diff
+          git add -A && git commit -q -m "gate0c C1b"
+          git am ../gate0c/c3/c3.patch
+          git am ../gate0c/c4/c4.patch
+          git am ../gate0c/c2/c2.patch
+          git am ../gate1/g3b/g3b.patch
+          git apply ../gate3/zenith-content-worker.patch
+          git log --oneline -6
+
+      - name: build servo-bridge (macOS)
+        run: |
+          set -e
+          cd gate3/servo-bridge
+          cargo build -j 4 --config "patch.crates-io.servo.path='$GITHUB_WORKSPACE/servo/components/servo'"
+          ls -la target/debug/servo-bridge
+
+      - name: build browserd-mcp
+        run: |
+          set -e
+          cargo build -p browserd-mcp -j 4
+          ls -la target/debug/browserd-mcp
+
+      - name: run e2e_drive.py (single process)
+        run: |
+          set -e
+          export SERVO_BRIDGE_BIN="$GITHUB_WORKSPACE/gate3/servo-bridge/target/debug/servo-bridge"
+          export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
+          export E2E_ROOT="$RUNNER_TEMP/e2e-macos"
+          python3 gate3/servo-bridge/e2e_drive.py
+
+      - name: run e2e_drive.py (multiprocess)
+        run: |
+          set -e
+          export SERVO_BRIDGE_BIN="$GITHUB_WORKSPACE/gate3/servo-bridge/target/debug/servo-bridge"
+          export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
+          export E2E_ROOT="$RUNNER_TEMP/e2e-macos-mp"
+          python3 gate3/servo-bridge/e2e_drive.py --multiprocess
