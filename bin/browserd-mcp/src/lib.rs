@@ -736,6 +736,22 @@ impl Adapter {
         self.pending_actions.push(entry);
         // 真实 Servo 桥（可选）：把动作翻译成 JS 在真实 WebView 中执行
         if let Some(bridge) = self.servo_bridge.as_mut() {
+            if action == "wait" {
+                let ms = text
+                    .as_deref()
+                    .or(target.as_deref())
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(1000);
+                let resp = bridge
+                    .wait(ms)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge wait failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("waited_ms").cloned().unwrap_or(Value::Null),
+                }));
+            }
             let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
             let resp = bridge
                 .evaluate(&js)
@@ -1065,7 +1081,7 @@ fn mcp_tools() -> Vec<Value> {
                    "title": {"type": "string"}, "text": {"type": "string"},
                    "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
                    "required": ["session_id", "url", "lease_epoch", "request_id"]}}),
-        json!({"name": "step_action", "description": "Submit an action (click/type/scroll)",
+        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/evaluate)",
                "inputSchema": {"type": "object", "properties": {
                    "session_id": {"type": "string"}, "action": {"type": "string"},
                    "target": {"type": "string"}, "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},

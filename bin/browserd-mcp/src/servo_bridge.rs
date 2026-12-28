@@ -89,6 +89,10 @@ impl ServoBridge {
     pub fn evaluate(&mut self, script: &str) -> Result<Value, String> {
         self.request("evaluate", json!({ "script": script }))
     }
+
+    pub fn wait(&mut self, ms: u64) -> Result<Value, String> {
+        self.request("wait", json!({ "ms": ms }))
+    }
 }
 
 impl Drop for ServoBridge {

@@ -1,6 +1,6 @@
-From 21bcc1547102326f6af147e6eac17cde5dd2d52e Mon Sep 17 00:00:00 2001
-From: gate0c-probe <gate0c@local>
-Date: Mon, 28 Dec 2026 15:53:46 +0800
+From 3adbe91bfcd4e7822514f969ea4e29140b1c2990 Mon Sep 17 00:00:00 2001
+From: ci <ci@local>
+Date: Mon, 28 Dec 2026 23:34:07 +0800
 Subject: [PATCH] gate1 G3b: native SetTrustedInputValue entry
  (embedder_trusted, JS setter bypass, semantic tree redaction)
 
@@ -546,7 +546,7 @@ index 000000000..f99249546
 +    );
 +}
 diff --git a/components/servo/webview.rs b/components/servo/webview.rs
-index b32196722..3e91b1bb6 100644
+index ac17939e8..2ed3fb4e9 100644
 --- a/components/servo/webview.rs
 +++ b/components/servo/webview.rs
 @@ -27,8 +27,8 @@ use servo_base::generic_channel::GenericSender;
@@ -560,8 +560,8 @@ index b32196722..3e91b1bb6 100644
  };
  use servo_geometry::DeviceIndependentPixel;
  use servo_url::ServoUrl;
-@@ -356,6 +356,22 @@ impl WebView {
-             .set_detached_semantic(id.painter_id(), detached);
+@@ -329,6 +329,22 @@ impl WebView {
+         self.inner().rendering_context.clone()
      }
  
 +    /// Gate 1 G3b: native `SetTrustedInputValue` entry.

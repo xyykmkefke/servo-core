@@ -480,6 +480,19 @@ fn main() {
             "navigate" => handle_navigate(&servo, &webview, &context, &delegate, &req, &id),
             "semantic.get_tree" => handle_semantic(&servo, &webview, &context, &delegate, &id),
             "evaluate" => handle_evaluate(&servo, &webview, &context, &delegate, &req, &id),
+            "wait" => {
+                let ms = req
+                    .get("ms")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(1000)
+                    .min(30000);
+                let t = Instant::now();
+                while t.elapsed() < Duration::from_millis(ms) {
+                    spin(&servo, &webview, &context, &delegate);
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                serde_json::json!({ "id": id, "ok": true, "waited_ms": ms })
+            }
             "shutdown" => {
                 let _ = writeln!(stdout, "{}", serde_json::json!({ "id": id, "ok": true }));
                 let _ = stdout.flush();
