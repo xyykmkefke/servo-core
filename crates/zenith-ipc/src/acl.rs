@@ -83,8 +83,12 @@ impl std::fmt::Display for AclError {
 impl std::error::Error for AclError {}
 
 /// 写操作方法域（契约二 ACL 矩阵：`session.create` / `navigate` / `step_action`
-/// 及所有 `session.*`、`lease.*` 强制三元组校验）。
+/// 及所有 `session.*`、`lease.*` 强制三元组校验；`session.list` 与
+/// `semantic.get_tree` 是只读观测，不要求三元组）。
 pub fn is_write_method(method: &str) -> bool {
+    if matches!(method, "session.list" | "semantic.get_tree") {
+        return false;
+    }
     matches!(method, "navigate" | "step_action")
         || method.starts_with("session.")
         || method.starts_with("lease.")
@@ -125,6 +129,12 @@ impl ControlPlane {
     pub fn lease_preempt(&mut self) -> u64 {
         self.lease_epoch += 1;
         self.lease_epoch
+    }
+
+    /// 写操作执行失败时撤销幂等占位（允许调用方用同一 `request_id` 重试）。
+    pub fn forget(&mut self, triplet: &WriteTriplet) {
+        self.executed.remove(triplet);
+        self.window.retain(|t| t != triplet);
     }
 
     /// 返回 Ok(Some(cached)) 表示滑动窗口内幂等重放（不重复执行）；Ok(None) 表示首次执行。

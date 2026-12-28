@@ -1,0 +1,688 @@
+//! browserd-mcp — Gate 3 完整控制面适配器（stdio JSON-RPC 2.0）。
+//!
+//! 在 Gate 1 最小测试驱动（`browserd-mcp-test`）之上补齐契约二 ACL 矩阵的全部方法域：
+//! `presentation.attach/detach`、`lease.preempt/handoff.release`、`lease.acquire/renew`、
+//! `session.evict_cold/policy.override`、`policy.set_session`、`session.create/close/list`、
+//! `navigate`、`step_action`、`semantic.get_tree`、`audit.tail`、`spool.status`。
+//!
+//! 令牌由环境变量注入（不落盘、不允许自报 `agent_id`）；所有允许/拒绝请求写入审计日志；
+//! 写操作强制 `(session_id, lease_epoch, request_id)` 三元组与滑动窗口幂等去重；
+//! Agent-Owned 会话向非 `SessionPolicy` 白名单域导航时触发出口 PEP：挂起为
+//! `Handoff-Suspended` 并拒绝，等待人类 `handoff.release` 或外部逃生舱。
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+
+use serde_json::{json, Value};
+use zenith_ipc::{
+    filter_page, CapabilityToken, ControlPlane, DesensitizePolicy, DomField, RpcRequest,
+    SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
+};
+
+pub const ERR_PARSE: i64 = -32700;
+pub const ERR_INVALID_PARAMS: i64 = -32602;
+pub const ERR_TOKEN: i64 = -32001;
+pub const ERR_FORBIDDEN: i64 = -32003;
+pub const ERR_DOMAIN: i64 = -32004;
+pub const ERR_HANDOFF: i64 = -32005;
+pub const ERR_NOT_FOUND: i64 = -32006;
+pub const ERR_EGRESS: i64 = -32007;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Owner {
+    Human,
+    Agent(String),
+    Unowned,
+}
+
+impl Owner {
+    pub fn label(&self) -> String {
+        match self {
+            Owner::Human => "human".to_string(),
+            Owner::Agent(a) => format!("agent:{a}"),
+            Owner::Unowned => "unowned".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Session {
+    pub session_id: String,
+    pub owner: Owner,
+    pub lease_epoch: u64,
+    pub url: String,
+    pub title: String,
+    pub policy: SessionPolicy,
+    pub history: Vec<String>,
+    pub semantic_nodes: Vec<Value>,
+    pub handoff_suspended: Option<String>,
+    pub evicted: bool,
+    pub scroll_y: f64,
+    pub viewport: (u32, u32),
+    pub dpr: f64,
+    pub page_zoom: f64,
+    pub storage_partition: String,
+    pub causal_parent: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuditEntry {
+    pub actor: String,
+    pub method: String,
+    pub session_id: String,
+    pub outcome: String,
+    pub detail: String,
+}
+
+pub struct Adapter {
+    pub tokens: TokenRegistry,
+    pub cp: ControlPlane,
+    sessions: BTreeMap<String, Session>,
+    audit: Vec<AuditEntry>,
+    replay: HashMap<WriteTriplet, Value>,
+    pending_actions: Vec<Value>,
+    presentation_attached: bool,
+    spool: Option<SpoolWriter>,
+    spool_root: Option<PathBuf>,
+    spool_stream: String,
+    evicted: Vec<Value>,
+    node_counter: u64,
+}
+
+impl Adapter {
+    pub fn new(tokens: TokenRegistry) -> Self {
+        Self {
+            tokens,
+            cp: ControlPlane::new(),
+            sessions: BTreeMap::new(),
+            audit: Vec::new(),
+            replay: HashMap::new(),
+            pending_actions: Vec::new(),
+            presentation_attached: false,
+            spool: None,
+            spool_root: None,
+            spool_stream: "mcp".to_string(),
+            evicted: Vec::new(),
+            node_counter: 0,
+        }
+    }
+
+    pub fn with_spool(mut self, root: impl Into<PathBuf>, stream_id: &str, epoch: u64) -> std::io::Result<Self> {
+        let root = root.into();
+        self.spool = Some(SpoolWriter::new(&root, stream_id, epoch)?);
+        self.spool_root = Some(root);
+        self.spool_stream = stream_id.to_string();
+        Ok(self)
+    }
+
+    pub fn audit(&self) -> &[AuditEntry] {
+        &self.audit
+    }
+
+    pub fn sessions(&self) -> &BTreeMap<String, Session> {
+        &self.sessions
+    }
+
+    pub fn evicted(&self) -> &[Value] {
+        &self.evicted
+    }
+
+    pub fn presentation_attached(&self) -> bool {
+        self.presentation_attached
+    }
+
+    pub fn pending_actions(&self) -> &[Value] {
+        &self.pending_actions
+    }
+
+    fn record_audit(&mut self, actor: &str, method: &str, session_id: &str, outcome: &str, detail: &str) {
+        self.audit.push(AuditEntry {
+            actor: actor.to_string(),
+            method: method.to_string(),
+            session_id: session_id.to_string(),
+            outcome: outcome.to_string(),
+            detail: detail.to_string(),
+        });
+    }
+
+    /// 处理一行 JSON-RPC 请求，返回一行响应（空行返回空串）。
+    pub fn handle_line(&mut self, line: &str) -> String {
+        let line = line.trim();
+        if line.is_empty() {
+            return String::new();
+        }
+        let resp = match serde_json::from_str::<RpcRequest>(line) {
+            Err(e) => json!({"jsonrpc":"2.0","id":null,"error":{"code":ERR_PARSE,"message":e.to_string()}}),
+            Ok(req) => self.handle(req),
+        };
+        serde_json::to_string(&resp).expect("serialize response")
+    }
+
+    pub fn handle(&mut self, req: RpcRequest) -> Value {
+        let id = req.id.clone();
+        let token_str = req
+            .params
+            .get("_capability_token")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let Some(cap) = self.tokens.resolve(token_str).cloned() else {
+            let sid = req.param_str("session_id").unwrap_or_default();
+            self.record_audit("unknown", &req.method, &sid, "denied", "missing or invalid capability token");
+            return error(id, ERR_TOKEN, "missing or invalid capability token");
+        };
+        let actor = actor_of(&cap);
+        let sid = req.param_str("session_id").unwrap_or_default();
+        let triplet = triplet_of(&req);
+        match self.cp.authorize_and_record(&cap, &req) {
+            Err(e) => {
+                self.record_audit(&actor, &req.method, &sid, "denied", &format!("{e:?}"));
+                error(id, ERR_FORBIDDEN, format!("{e:?}"))
+            },
+            Ok(Some(_)) => {
+                // 幂等重放：返回首次执行结果
+                let result = triplet
+                    .and_then(|t| self.replay.get(&t).cloned())
+                    .unwrap_or(Value::Null);
+                self.record_audit(&actor, &req.method, &sid, "ok", "idempotent replay");
+                ok(id, result)
+            },
+            Ok(None) => match self.dispatch(&cap, &actor, &req) {
+                Ok(result) => {
+                    if let Some(t) = triplet {
+                        self.replay.insert(t, result.clone());
+                    }
+                    self.record_audit(&actor, &req.method, &sid, "ok", "");
+                    ok(id, result)
+                },
+                Err((code, msg)) => {
+                    if let Some(t) = triplet {
+                        self.cp.forget(&t);
+                    }
+                    self.record_audit(&actor, &req.method, &sid, "error", &msg);
+                    error(id, code, msg)
+                },
+            },
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        cap: &CapabilityToken,
+        actor: &str,
+        req: &RpcRequest,
+    ) -> Result<Value, (i64, String)> {
+        match req.method.as_str() {
+            "session.create" => self.session_create(cap, req),
+            "session.list" => self.session_list(cap),
+            "session.close" => self.session_close(req),
+            "navigate" => self.navigate(cap, actor, req),
+            "step_action" => self.step_action(cap, req),
+            "semantic.get_tree" => self.semantic_get_tree(req),
+            "lease.acquire" | "lease.renew" => self.lease_acquire(cap, req),
+            "lease.preempt" => {
+                // `authorize_and_record` 已递增 lease_epoch；这里只清空待执行动作队列
+                let cleared = self.pending_actions.len();
+                self.pending_actions.clear();
+                Ok(json!({"lease_epoch": self.cp.lease_epoch, "cleared_actions": cleared}))
+            },
+            "handoff.release" => self.handoff_release(req),
+            "session.evict_cold" => self.session_evict_cold(req),
+            "policy.set_session" => self.policy_set_session(req),
+            "policy.override" => self.policy_override(req),
+            "presentation.attach" => {
+                self.presentation_attached = true;
+                Ok(json!({"attached": true}))
+            },
+            "presentation.detach" => {
+                self.presentation_attached = false;
+                Ok(json!({"attached": false}))
+            },
+            "audit.tail" => {
+                let limit = req.param_u64("limit").unwrap_or(20) as usize;
+                let start = self.audit.len().saturating_sub(limit);
+                let entries: Vec<Value> = self.audit[start..]
+                    .iter()
+                    .map(|a| {
+                        json!({
+                            "actor": a.actor, "method": a.method, "session_id": a.session_id,
+                            "outcome": a.outcome, "detail": a.detail
+                        })
+                    })
+                    .collect();
+                Ok(json!({"entries": entries}))
+            },
+            "spool.status" => {
+                let next_seq = self.spool.as_ref().map(|s| s.next_seq());
+                let ack = self
+                    .spool_root
+                    .as_ref()
+                    .and_then(|root| SpoolWriter::read_ack(root, &self.spool_stream))
+                    .map(|(e, s)| json!({"producer_epoch": e, "event_seq": s}));
+                Ok(json!({"next_seq": next_seq, "ack": ack}))
+            },
+            other => Err((ERR_INVALID_PARAMS, format!("unknown method: {other}"))),
+        }
+    }
+
+    fn session_create(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        if self.sessions.contains_key(&sid) {
+            return Err((ERR_INVALID_PARAMS, format!("session already exists: {sid}")));
+        }
+        let (owner, policy) = match cap {
+            CapabilityToken::Agent { agent_id, .. } => {
+                let domains: Vec<String> = req
+                    .params
+                    .get("domains")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default();
+                (
+                    Owner::Agent(agent_id.clone()),
+                    SessionPolicy::agent_restricted(&sid, domains),
+                )
+            },
+            _ => (Owner::Human, SessionPolicy::human_default(&sid)),
+        };
+        let epoch = self.cp.lease_epoch;
+        let url = req.param_str("url").unwrap_or_default();
+        let session = Session {
+            session_id: sid.clone(),
+            owner: owner.clone(),
+            lease_epoch: epoch,
+            url: url.clone(),
+            title: String::new(),
+            policy: policy.clone(),
+            history: if url.is_empty() { Vec::new() } else { vec![url] },
+            semantic_nodes: Vec::new(),
+            handoff_suspended: None,
+            evicted: false,
+            scroll_y: 0.0,
+            viewport: (1280, 800),
+            dpr: 2.0,
+            page_zoom: 1.0,
+            storage_partition: format!("partition-{sid}"),
+            causal_parent: None,
+        };
+        self.sessions.insert(sid.clone(), session);
+        Ok(json!({
+            "session_id": sid,
+            "lease_epoch": epoch,
+            "owner": owner.label(),
+            "policy": policy_json(&policy),
+        }))
+    }
+
+    fn session_list(&mut self, cap: &CapabilityToken) -> Result<Value, (i64, String)> {
+        let whitelist: Option<&HashSet<String>> = match cap {
+            CapabilityToken::Agent { whitelist_sessions, .. } => Some(whitelist_sessions),
+            _ => None,
+        };
+        let sessions: Vec<Value> = self
+            .sessions
+            .values()
+            .filter(|s| whitelist.map(|w| w.contains(&s.session_id)).unwrap_or(true))
+            .map(|s| {
+                json!({
+                    "session_id": s.session_id,
+                    "url": s.url,
+                    "title": s.title,
+                    "owner": s.owner.label(),
+                    "lease_epoch": s.lease_epoch,
+                    "handoff_suspended": s.handoff_suspended,
+                    "evicted": s.evicted,
+                })
+            })
+            .collect();
+        Ok(json!({"sessions": sessions}))
+    }
+
+    fn session_close(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        if self.sessions.remove(&sid).is_none() {
+            return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
+        }
+        Ok(json!({"closed": true, "session_id": sid}))
+    }
+
+    fn navigate(
+        &mut self,
+        cap: &CapabilityToken,
+        actor: &str,
+        req: &RpcRequest,
+    ) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let url = req
+            .param_str("url")
+            .ok_or((ERR_INVALID_PARAMS, "url required".to_string()))?;
+        let title = req.param_str("title").unwrap_or_default();
+        let text = req.param_str("text").unwrap_or_default();
+        let is_agent = matches!(cap, CapabilityToken::Agent { .. });
+        let host = host_of(&url);
+        {
+            let session = self
+                .sessions
+                .get_mut(&sid)
+                .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+            if let Some(reason) = &session.handoff_suspended {
+                return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
+            }
+            if session.evicted {
+                return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+            }
+            if is_agent && matches!(session.owner, Owner::Human) {
+                return Err((ERR_FORBIDDEN, "session is Human-Owned; acquire lease first".to_string()));
+            }
+            if is_agent && !session.policy.domain_allowed(&host) {
+                // 出口 PEP：Agent-Owned 会话越出 SessionPolicy 域白名单 → 挂起为 Handoff-Suspended
+                let reason = format!("egress blocked: domain {host} not in SessionPolicy whitelist");
+                session.handoff_suspended = Some(reason.clone());
+                return Err((ERR_EGRESS, reason));
+            }
+            session.url = url.clone();
+            session.title = title.clone();
+            session.history.push(url.clone());
+        }
+        self.node_counter += 1;
+        let root_id = format!("#{}", self.node_counter);
+        let nodes = vec![
+            json!({"node_id": root_id, "role": "RootWebArea", "name": title, "url": url}),
+            json!({"node_id": format!("{root_id}-t"), "role": "StaticText", "name": text}),
+        ];
+        let (epoch, policy, parent) = {
+            let s = self.sessions.get_mut(&sid).expect("session checked above");
+            s.semantic_nodes = nodes;
+            (s.lease_epoch, s.policy.clone(), s.causal_parent.clone())
+        };
+        // 主进程出口脱敏后写入 Spool（若配置了 Spool）
+        if let Some(writer) = self.spool.as_mut() {
+            let mut dpolicy = DesensitizePolicy::with_defaults();
+            dpolicy.no_archive_domains.extend(policy.no_archive_domains.iter().cloned());
+            dpolicy.metadata_only_domains.extend(policy.metadata_only_domains.iter().cloned());
+            let node_id = format!("n-mcp-{:06}", self.node_counter);
+            let dom_fields: Vec<DomField> = Vec::new();
+            let disp = filter_page(
+                &dpolicy,
+                &node_id,
+                &url,
+                &title,
+                &text,
+                &dom_fields,
+                None,
+                parent,
+                actor,
+                epoch,
+            );
+            writer
+                .append_disposition(disp)
+                .map_err(|e| (ERR_INVALID_PARAMS, format!("spool write failed: {e}")))?;
+        }
+        Ok(json!({
+            "navigated": true,
+            "url": url,
+            "lease_epoch": self.cp.lease_epoch,
+            "nodes": self.sessions.get(&sid).map(|s| s.semantic_nodes.len()).unwrap_or(0),
+        }))
+    }
+
+    fn step_action(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let action = req
+            .param_str("action")
+            .ok_or((ERR_INVALID_PARAMS, "action required".to_string()))?;
+        let is_agent = matches!(cap, CapabilityToken::Agent { .. });
+        let session = self
+            .sessions
+            .get(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        if let Some(reason) = &session.handoff_suspended {
+            return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
+        }
+        if session.evicted {
+            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+        }
+        if is_agent && matches!(session.owner, Owner::Human) {
+            return Err((ERR_FORBIDDEN, "session is Human-Owned; acquire lease first".to_string()));
+        }
+        let entry = json!({
+            "session_id": sid,
+            "action": action,
+            "target": req.param_str("target"),
+            "lease_epoch": self.cp.lease_epoch,
+        });
+        self.pending_actions.push(entry);
+        Ok(json!({"ok": true, "action": action, "lease_epoch": self.cp.lease_epoch}))
+    }
+
+    fn semantic_get_tree(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let session = self
+            .sessions
+            .get(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        Ok(json!({
+            "session_id": sid,
+            "url": session.url,
+            "title": session.title,
+            "nodes": session.semantic_nodes,
+        }))
+    }
+
+    fn lease_acquire(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let epoch = self.cp.lease_epoch;
+        let owner = match cap {
+            CapabilityToken::Agent { agent_id, .. } => Owner::Agent(agent_id.clone()),
+            _ => Owner::Human,
+        };
+        let session = self
+            .sessions
+            .get_mut(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        if matches!(cap, CapabilityToken::Agent { .. }) && !session.policy.allow_agent_owned_lease {
+            return Err((ERR_FORBIDDEN, "SessionPolicy denies Agent-Owned lease".to_string()));
+        }
+        if session.evicted {
+            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+        }
+        session.owner = owner.clone();
+        session.lease_epoch = epoch;
+        Ok(json!({"session_id": sid, "owner": owner.label(), "lease_epoch": epoch}))
+    }
+
+    fn handoff_release(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let epoch = self.cp.lease_epoch;
+        let session = self
+            .sessions
+            .get_mut(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        let was_suspended = session.handoff_suspended.take().is_some();
+        session.owner = Owner::Human;
+        session.lease_epoch = epoch;
+        Ok(json!({"released": true, "session_id": sid, "was_suspended": was_suspended, "owner": "human"}))
+    }
+
+    fn session_evict_cold(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let record = {
+            let session = self
+                .sessions
+                .get_mut(&sid)
+                .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+            session.evicted = true;
+            json!({
+                "session_id": session.session_id,
+                "url": session.url,
+                "scroll_x": 0.0,
+                "scroll_y": session.scroll_y,
+                "viewport_w": session.viewport.0,
+                "viewport_h": session.viewport.1,
+                "dpr": session.dpr,
+                "page_zoom": session.page_zoom,
+                "storage_partition": session.storage_partition,
+                "causal_parent": session.causal_parent,
+            })
+        };
+        self.evicted.push(record.clone());
+        Ok(json!({"evicted": record}))
+    }
+
+    fn policy_set_session(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let session = self
+            .sessions
+            .get_mut(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        let p = &mut session.policy;
+        if let Some(arr) = req.params.get("domain_whitelist").and_then(Value::as_array) {
+            p.domain_whitelist = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        }
+        if let Some(v) = req.params.get("allow_agent_owned_lease").and_then(Value::as_bool) {
+            p.allow_agent_owned_lease = v;
+        }
+        if let Some(v) = req.params.get("trusted_input_enabled").and_then(Value::as_bool) {
+            p.trusted_input_enabled = v;
+        }
+        if let Some(v) = req.params.get("interrupt_watchdog_enabled").and_then(Value::as_bool) {
+            p.interrupt_watchdog_enabled = v;
+        }
+        if let Some(arr) = req.params.get("no_archive_domains").and_then(Value::as_array) {
+            p.no_archive_domains = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        }
+        if let Some(arr) = req.params.get("metadata_only_domains").and_then(Value::as_array) {
+            p.metadata_only_domains = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        }
+        let out = policy_json(p);
+        Ok(json!({"ok": true, "session_id": sid, "policy": out}))
+    }
+
+    fn policy_override(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let field = req
+            .param_str("field")
+            .ok_or((ERR_INVALID_PARAMS, "field required".to_string()))?;
+        let value = req
+            .params
+            .get("value")
+            .cloned()
+            .ok_or((ERR_INVALID_PARAMS, "value required".to_string()))?;
+        let session = self
+            .sessions
+            .get_mut(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        let p = &mut session.policy;
+        match field.as_str() {
+            "allow_agent_owned_lease" => {
+                p.allow_agent_owned_lease = value.as_bool().unwrap_or(false);
+            },
+            "trusted_input_enabled" => {
+                p.trusted_input_enabled = value.as_bool().unwrap_or(false);
+            },
+            "interrupt_watchdog_enabled" => {
+                p.interrupt_watchdog_enabled = value.as_bool().unwrap_or(false);
+            },
+            "domain_whitelist" => {
+                p.domain_whitelist = value
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default();
+            },
+            "no_archive_domains" => {
+                p.no_archive_domains = value
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default();
+            },
+            "metadata_only_domains" => {
+                p.metadata_only_domains = value
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default();
+            },
+            other => return Err((ERR_INVALID_PARAMS, format!("unknown policy field: {other}"))),
+        }
+        Ok(json!({"ok": true, "session_id": sid, "field": field, "value": value}))
+    }
+}
+
+fn actor_of(cap: &CapabilityToken) -> String {
+    match cap {
+        CapabilityToken::Human => "human".to_string(),
+        CapabilityToken::Agent { agent_id, .. } => format!("agent:{agent_id}"),
+        CapabilityToken::Graph => "graph".to_string(),
+    }
+}
+
+fn triplet_of(req: &RpcRequest) -> Option<WriteTriplet> {
+    if req.method == "lease.preempt" || !zenith_ipc::is_write_method(&req.method) {
+        return None;
+    }
+    Some(WriteTriplet {
+        session_id: req.param_str("session_id")?,
+        lease_epoch: req.param_u64("lease_epoch")?,
+        request_id: req.param_str("request_id")?,
+    })
+}
+
+fn policy_json(p: &SessionPolicy) -> Value {
+    let mut domains: Vec<&String> = p.domain_whitelist.iter().collect();
+    domains.sort();
+    json!({
+        "session_id": p.session_id,
+        "domain_whitelist": domains,
+        "allow_agent_owned_lease": p.allow_agent_owned_lease,
+        "trusted_input_enabled": p.trusted_input_enabled,
+        "interrupt_watchdog_enabled": p.interrupt_watchdog_enabled,
+    })
+}
+
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    let host = host_port.split(':').next().unwrap_or(host_port);
+    host.to_ascii_lowercase()
+}
+
+fn ok(id: Value, result: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+fn error(id: Value, code: i64, message: impl Into<String>) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message.into()}})
+}
+
+/// 默认令牌注册表（测试与 `main` 共用）：Human 令牌 + 一个 Agent 令牌（白名单会话）。
+pub fn default_registry(agent_token: &str, human_token: &str, agent_id: &str, whitelist: &[String]) -> TokenRegistry {
+    let mut reg = TokenRegistry::new();
+    reg.issue(human_token, CapabilityToken::Human);
+    reg.issue(
+        agent_token,
+        CapabilityToken::Agent {
+            agent_id: agent_id.to_string(),
+            whitelist_sessions: whitelist.iter().cloned().collect(),
+        },
+    );
+    reg
+}

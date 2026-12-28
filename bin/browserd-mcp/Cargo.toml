@@ -1,0 +1,12 @@
+[package]
+name = "browserd-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "browserd-mcp"
+path = "src/main.rs"
+
+[dependencies]
+zenith-ipc = { path = "../../crates/zenith-ipc" }
+serde_json = "1"

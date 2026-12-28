@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/zenith-ipc",
     "bin/browserd-mcp-test",
+    "bin/browserd-mcp",
 ]
 
 [profile.dev]

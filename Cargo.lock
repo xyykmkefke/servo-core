@@ -21,6 +21,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "browserd-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zenith-ipc",
+]
+
+[[package]]
 name = "browserd-mcp-test"
 version = "0.1.0"
 dependencies = [
