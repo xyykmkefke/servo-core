@@ -128,7 +128,19 @@ call(
         "request_id": "n2",
     },
 )
-r = call(5, "semantic.get_tree", {"_capability_token": HUMAN, "session_id": "human-s1"})
+# 内容进程死亡后 Servo 先显示 crash page（"Servo crashed!"），再次导航加载目标页
+call(
+    5,
+    "navigate",
+    {
+        "_capability_token": HUMAN,
+        "session_id": "human-s1",
+        "url": f"http://127.0.0.1:{PORT}/page.html?after=rotate2",
+        "lease_epoch": 1,
+        "request_id": "n3",
+    },
+)
+r = call(6, "semantic.get_tree", {"_capability_token": HUMAN, "session_id": "human-s1"})
 print("semantic nodes after rotate:", len(r.get("result", {}).get("nodes", [])))
 pids_after = registry_pids()
 print("registered content worker pids after rotate:", pids_after)

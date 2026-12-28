@@ -380,6 +380,11 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(pos) = args.iter().position(|a| a == "--content-process") {
         if let Some(token) = args.get(pos + 1) {
+            eprintln!(
+                "[servo-bridge] content-process pid={} registry={:?}",
+                std::process::id(),
+                std::env::var("ZENITH_POOL_REGISTRY")
+            );
             // zenith-pool 真实内容子进程注册表：每行 `<pid> <token>`
             if let Ok(reg) = std::env::var("ZENITH_POOL_REGISTRY") {
                 if !reg.is_empty() {
@@ -413,6 +418,7 @@ fn main() {
     prefs.accessibility_enabled = true;
     let mut opts = servo::Opts::default();
     opts.multiprocess = multiprocess;
+    opts.hard_fail = false;
     let servo = ServoBuilder::default()
         .opts(opts)
         .preferences(prefs)

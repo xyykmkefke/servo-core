@@ -1,0 +1,170 @@
+diff --git a/components/constellation/constellation.rs b/components/constellation/constellation.rs
+index 63094fe27..a896159e7 100644
+--- a/components/constellation/constellation.rs
++++ b/components/constellation/constellation.rs
+@@ -529,6 +529,12 @@ pub struct Constellation<STF, SWF> {
+     #[cfg(feature = "multiprocess")]
+     pub(crate) process_manager: crate::process_manager::ProcessManager,
+ 
++    /// Gate 0c C3: [`ScriptEventLoopId`]s whose content process has died. Pipelines still attached
++    /// to such an event loop are already dead; a failed send to them must not turn the whole
++    /// WebView into a crash page (a new navigation is expected to replace them).
++    #[cfg(feature = "multiprocess")]
++    dead_event_loops: HashSet<ScriptEventLoopId>,
++
+     /// The async runtime.
+     async_runtime: Box<dyn AsyncRuntime>,
+ 
+@@ -766,6 +772,8 @@ where
+                     broken_image_icon_data: broken_image_icon_data.clone(),
+                     #[cfg(feature = "multiprocess")]
+                     process_manager: crate::process_manager::ProcessManager::new(state.mem_profiler_chan),
++                    #[cfg(feature = "multiprocess")]
++                    dead_event_loops: Default::default(),
+                     async_runtime: state.async_runtime,
+                     event_loop_join_handles: Default::default(),
+                     privileged_urls: state.privileged_urls,
+@@ -1260,12 +1268,44 @@ where
+                 self.handle_request_from_background_hang_monitor(message);
+             },
+             #[cfg(feature = "multiprocess")]
+-            Request::RemoveProcess(index) => self.process_manager.remove(index),
++            Request::RemoveProcess(index) => self.handle_process_removed(index),
+             #[cfg(not(feature = "multiprocess"))]
+             Request::RemoveProcess(_) => {},
+         }
+     }
+ 
++    /// Gate 0c C3 (crash rotation): a content process died (its lifeline channel was closed,
++    /// e.g. it was killed). Forget the [`EventLoop`] it hosted in every
++    /// [`BrowsingContextGroup`], so the next navigation for that host spawns a fresh content
++    /// process instead of sending messages into a dead event loop.
++    #[cfg(feature = "multiprocess")]
++    fn handle_process_removed(&mut self, index: usize) {
++        let event_loop_id = self.process_manager.event_loop_id_at(index);
++        self.process_manager.remove(index);
++
++        let Some(event_loop_id) = event_loop_id else {
++            return; // A service worker process; nothing to forget.
++        };
++        self.dead_event_loops.insert(event_loop_id);
++
++        let webview_ids: Vec<WebViewId> = self.webviews.keys().cloned().collect();
++        let mut forgotten = 0;
++        for webview_id in &webview_ids {
++            if let Some(group) = self.browsing_context_group_for_webview_id(webview_id) {
++                let mut group = group.borrow_mut();
++                let before = group.event_loops.len();
++                group.event_loops.retain(|_, weak| {
++                    weak.upgrade()
++                        .is_some_and(|event_loop| event_loop.id() != event_loop_id)
++                });
++                forgotten += before - group.event_loops.len();
++            }
++        }
++        warn!(
++            "Content process hosting {event_loop_id:?} exited; forgot {forgotten} EventLoop entry(ies) so the next navigation spawns a fresh process"
++        );
++    }
++
+     #[servo_tracing::instrument(skip_all)]
+     fn handle_request_for_pipeline_namespace(&mut self, request: PipelineNamespaceRequest) {
+         let PipelineNamespaceRequest(sender) = request;
+@@ -2687,7 +2727,7 @@ where
+ 
+                     if let Ok(process) = content.spawn_multiprocess() {
+                         let crossbeam_receiver = receiver.route_preserving_errors();
+-                        self.process_manager.add(crossbeam_receiver, process);
++                        self.process_manager.add(crossbeam_receiver, process, None);
+                     } else {
+                         return warn!("Failed to spawn process for SW manager.");
+                     }
+@@ -3137,6 +3177,13 @@ where
+             return;
+         };
+ 
++        // Gate 0c C3: the content process that hosted this pipeline's EventLoop already died.
++        // The pipeline is dead anyway and will be replaced by the next navigation: don't panic
++        // the whole WebView (which would show a crash page over a working navigation).
++        if self.dead_event_loops.contains(&pipeline.event_loop.id()) {
++            return;
++        }
++
+         // Treat send error the same as receiving a panic message
+         self.handle_panic_in_webview(
+             pipeline.webview_id,
+diff --git a/components/constellation/event_loop.rs b/components/constellation/event_loop.rs
+index 6ae4518ab..daf3aa2eb 100644
+--- a/components/constellation/event_loop.rs
++++ b/components/constellation/event_loop.rs
+@@ -171,7 +171,7 @@ impl EventLoop {
+         let crossbeam_receiver = lifeline_receiver.route_preserving_errors();
+         constellation
+             .process_manager
+-            .add(crossbeam_receiver, process);
++            .add(crossbeam_receiver, process, Some(id));
+ 
+         Ok(Self {
+             script_chan,
+diff --git a/components/constellation/process_manager.rs b/components/constellation/process_manager.rs
+index 0701d0824..a43b039cc 100644
+--- a/components/constellation/process_manager.rs
++++ b/components/constellation/process_manager.rs
+@@ -8,6 +8,7 @@ use crossbeam_channel::{Receiver, Select};
+ use log::{debug, warn};
+ use profile_traits::mem::{ProfilerChan, ProfilerMsg};
+ use servo_base::generic_channel::SendError;
++use servo_base::id::ScriptEventLoopId;
+ 
+ pub enum Process {
+     Unsandboxed(Child),
+@@ -38,7 +39,7 @@ impl Process {
+ type ProcessReceiver = Receiver<Result<(), SendError>>;
+ 
+ pub(crate) struct ProcessManager {
+-    processes: Vec<(Process, ProcessReceiver)>,
++    processes: Vec<(Process, ProcessReceiver, Option<ScriptEventLoopId>)>,
+     mem_profiler_chan: ProfilerChan,
+ }
+ 
+@@ -50,25 +51,35 @@ impl ProcessManager {
+         }
+     }
+ 
+-    pub fn add(&mut self, receiver: ProcessReceiver, process: Process) {
++    pub fn add(
++        &mut self,
++        receiver: ProcessReceiver,
++        process: Process,
++        event_loop_id: Option<ScriptEventLoopId>,
++    ) {
+         debug!("Adding process pid={}", process.pid());
+-        self.processes.push((process, receiver));
++        self.processes.push((process, receiver, event_loop_id));
+     }
+ 
+     pub fn register<'a>(&'a self, select: &mut Select<'a>) {
+-        for (_, receiver) in &self.processes {
++        for (_, receiver, _) in &self.processes {
+             select.recv(receiver);
+         }
+     }
+ 
++    /// The [`ScriptEventLoopId`] hosted by the process at `index`, if it is a script process.
++    pub fn event_loop_id_at(&self, index: usize) -> Option<ScriptEventLoopId> {
++        self.processes[index].2
++    }
++
+     pub fn receiver_at(&self, index: usize) -> &ProcessReceiver {
+-        let (_, receiver) = &self.processes[index];
++        let (_, receiver, _) = &self.processes[index];
+         receiver
+     }
+ 
+     #[servo_tracing::instrument(skip_all)]
+     pub fn remove(&mut self, index: usize) {
+-        let (mut process, _) = self.processes.swap_remove(index);
++        let (mut process, _, _) = self.processes.swap_remove(index);
+         debug!("Removing process pid={}", process.pid());
+         // Unregister this process system memory profiler
+         self.mem_profiler_chan
