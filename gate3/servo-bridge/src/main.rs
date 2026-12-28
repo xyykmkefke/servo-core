@@ -484,4 +484,5 @@ fn main() {
         let _ = writeln!(stdout, "{}", resp);
         let _ = stdout.flush();
     }
+    std::process::exit(0);
 }
