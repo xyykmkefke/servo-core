@@ -11,4 +11,5 @@ path = "src/main.rs"
 zenith-ipc = { path = "../../crates/zenith-ipc" }
 zenith-arbiter = { path = "../../crates/zenith-arbiter" }
 zenith-pool = { path = "../../crates/zenith-pool" }
+zenith-shm = { path = "../../crates/zenith-shm" }
 serde_json = "1"

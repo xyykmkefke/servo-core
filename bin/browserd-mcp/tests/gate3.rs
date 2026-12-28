@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use browserd_mcp::{
     default_registry, Adapter, ERR_EGRESS, ERR_FORBIDDEN, ERR_HANDOFF, ERR_INVALID_PARAMS,
-    ERR_RESOURCE_EXHAUSTED, ERR_TOKEN,
+    ERR_RESOURCE_EXHAUSTED, ERR_SHM_FRAME, ERR_TOKEN,
 };
 use serde_json::{json, Value};
 use zenith_arbiter::{LeaseState, RenderState};
@@ -466,6 +466,133 @@ fn semantic_tree_is_desensitized() {
     let r = call(&mut a, 4, "session.list", json!({"_capability_token": HUMAN}));
     let s = r.to_string();
     assert!(!s.contains("hunter2"), "session.list leaked: {s}");
+}
+
+#[test]
+fn mcp_protocol_compat() {
+    let mut a = adapter();
+    let r = call(&mut a, 1, "initialize", json!({}));
+    assert_eq!(r["result"]["protocolVersion"], json!("2024-11-05"));
+    assert_eq!(r["result"]["serverInfo"]["name"], json!("browserd-mcp"));
+    // MCP 通知（无 id）不产生响应行
+    let line = a.handle_line(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string());
+    assert!(line.is_empty());
+
+    let r = call(&mut a, 2, "tools/list", json!({}));
+    let names: Vec<&str> = r["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    for n in [
+        "session.create",
+        "navigate",
+        "semantic.get_tree",
+        "handoff.release",
+        "lease.preempt",
+        "spool.status",
+    ] {
+        assert!(names.contains(&n), "missing tool {n}: {names:?}");
+    }
+
+    // tools/call session.create（Human）
+    let r = call(
+        &mut a,
+        3,
+        "tools/call",
+        json!({"_capability_token": HUMAN, "name": "session.create",
+               "arguments": {"session_id": "human-s1", "lease_epoch": 1, "request_id": "c1"}}),
+    );
+    assert_eq!(r["result"]["isError"], json!(false));
+    let text = r["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("human-s1"), "{text}");
+
+    // tools/call：Agent 越权导航 → isError true
+    call(
+        &mut a,
+        4,
+        "tools/call",
+        json!({"_capability_token": AGENT, "name": "session.create",
+               "arguments": {"session_id": "agent-a7-s1", "agent_id": "a7", "domains": ["docs.rs"],
+                             "lease_epoch": 1, "request_id": "c2"}}),
+    );
+    let r = call(
+        &mut a,
+        5,
+        "tools/call",
+        json!({"_capability_token": AGENT, "name": "navigate",
+               "arguments": {"session_id": "agent-a7-s1", "url": "https://evil.example/x",
+                             "lease_epoch": 1, "request_id": "n1"}}),
+    );
+    assert_eq!(r["result"]["isError"], json!(true));
+    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("egress blocked"));
+
+    // 伪造令牌 → isError true
+    let r = call(
+        &mut a,
+        6,
+        "tools/call",
+        json!({"_capability_token": "forged", "name": "session.list", "arguments": {}}),
+    );
+    assert_eq!(r["result"]["isError"], json!(true));
+}
+
+#[test]
+fn shm_frame_validation_and_kill_rotate() {
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_browserd-mcp"));
+    let worker = exe
+        .parent()
+        .unwrap()
+        .join(format!("mock-worker{}", std::env::consts::EXE_SUFFIX));
+    assert!(worker.is_file(), "mock-worker not built next to browserd-mcp: {}", worker.display());
+    let spool = std::env::temp_dir().join(format!("browserd_mcp_shm_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&spool);
+    let pool = WorkerPool::new(WorkerSpec::new(&worker), 1, &spool, "mcp-shm", 1).unwrap();
+    let tokens = default_registry(AGENT, HUMAN, "a7", &["agent-a7-s1".to_string()]);
+    let mut a = Adapter::new(tokens).with_worker_pool(pool);
+
+    call(
+        &mut a,
+        1,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1", "lease_epoch": 1, "request_id": "c1"}),
+    );
+    call(
+        &mut a,
+        2,
+        "navigate",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1", "url": "https://docs.rs/x",
+               "title": "T", "text": "正文", "lease_epoch": 1, "request_id": "n1"}),
+    );
+    let r = call(&mut a, 3, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    assert_eq!(r["result"]["nodes"].as_array().unwrap().len(), 2);
+    assert_eq!(a.shm_violations(), 0);
+    let w_before = a.sessions()["human-s1"].worker_id;
+
+    // 违约帧：丢帧 + 安全事件，不 panic
+    a.inject_shm_violation();
+    let r = call(&mut a, 4, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    assert_eq!(err_code(&r), ERR_SHM_FRAME);
+    assert_eq!(a.shm_violations(), 1);
+    assert_eq!(a.pool.as_ref().unwrap().rotations(), 0);
+
+    // 连续 3 次 → 强杀轮换 Worker
+    a.inject_shm_violation();
+    let r = call(&mut a, 5, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    assert_eq!(err_code(&r), ERR_SHM_FRAME);
+    a.inject_shm_violation();
+    let r = call(&mut a, 6, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    assert_eq!(err_code(&r), ERR_SHM_FRAME);
+    assert_eq!(a.shm_violations(), 3);
+    assert_eq!(a.pool.as_ref().unwrap().rotations(), 1);
+    assert_eq!(a.pool.as_ref().unwrap().gaps(), &[(1, 1, 1)]);
+    assert_ne!(a.sessions()["human-s1"].worker_id, w_before);
+
+    // 轮换后正常帧恢复
+    let r = call(&mut a, 7, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    assert_eq!(r["result"]["nodes"].as_array().unwrap().len(), 2);
+    let _ = fs::remove_dir_all(&spool);
 }
 
 #[test]

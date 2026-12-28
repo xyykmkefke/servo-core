@@ -14,7 +14,7 @@ use std::process::ExitCode;
 
 use serde_json::{json, Map, Value};
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
-use zenith_ipc::{AclError, CapabilityToken, ControlPlane, RpcRequest, TokenRegistry};
+use zenith_ipc::{AclError, CapabilityToken, ControlPlane, RpcRequest, SpoolWriter, TokenRegistry};
 use zenith_pool::{WorkerPool, WorkerSpec};
 use zenith_shm::{FrameError, FrameValidator, SecurityEvent, SharedSlots, Slot};
 
@@ -42,6 +42,7 @@ fn main() -> ExitCode {
         ("worker_kill_rotate", scenario_worker_kill_rotate(&worker, &spool)),
         ("arbiter_high_memory_stress", scenario_arbiter_stress()),
         ("lease_preempt_and_idempotency", scenario_lease_preempt()),
+        ("spool_crc_gating", scenario_spool_crc_gating(&spool)),
     ];
     let total = scenarios.len();
     let mut passed = 0usize;
@@ -236,6 +237,61 @@ fn scenario_arbiter_stress() -> Result<String, String> {
         arb.in_use(),
         budget
     ))
+}
+
+fn scenario_spool_crc_gating(spool: &Path) -> Result<String, String> {
+    let root = spool.join("spool-crc");
+    let _ = std::fs::remove_dir_all(&root);
+    let mut writer = SpoolWriter::new(&root, "chaos-spool", 1).map_err(|e| e.to_string())?;
+    let mut body = Map::new();
+    body.insert("node_id".into(), json!("n-spool-1"));
+    body.insert("url".into(), json!("https://docs.rs/spool"));
+    body.insert("title".into(), json!("Spool 校验"));
+    body.insert("text".into(), json!("CRC 与 ack 水位"));
+    body.insert("actor".into(), json!("human"));
+    body.insert("lease_epoch".into(), json!(1));
+    writer.append("visit", body.clone()).map_err(|e| e.to_string())?;
+    let mut body2 = body.clone();
+    body2.insert("node_id".into(), json!("n-spool-2"));
+    writer.append("visit", body2).map_err(|e| e.to_string())?;
+
+    // 读回段文件并校验 CRC
+    let mut lines: Vec<Value> = Vec::new();
+    for entry in std::fs::read_dir(root.join("chaos-spool")).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        for l in text.lines() {
+            lines.push(serde_json::from_str(l).map_err(|e| e.to_string())?);
+        }
+    }
+    if lines.len() != 2 {
+        return Err(format!("expected 2 envelopes, got {}", lines.len()));
+    }
+    for env in &lines {
+        let b = env["body"].as_object().ok_or("body is not an object")?;
+        if env["crc32"].as_str() != Some(zenith_ipc::crc32_hex(b).as_str()) {
+            return Err("crc mismatch in spool".into());
+        }
+    }
+    // 模拟消费侧检测到被篡改的 body（CRC 不匹配）
+    let mut tampered = lines[0]["body"].as_object().unwrap().clone();
+    tampered.insert("text".into(), json!("被篡改的正文"));
+    if lines[0]["crc32"].as_str() == Some(zenith_ipc::crc32_hex(&tampered).as_str()) {
+        return Err("tampered body should not match original crc".into());
+    }
+    // 写 ack 水位并读回
+    let ack_dir = root.join("ack");
+    std::fs::create_dir_all(&ack_dir).map_err(|e| e.to_string())?;
+    std::fs::write(
+        ack_dir.join("chaos-spool.ack"),
+        r#"{"stream_id":"chaos-spool","producer_epoch":1,"event_seq":2}"#,
+    )
+    .map_err(|e| e.to_string())?;
+    let ack = SpoolWriter::read_ack(&root, "chaos-spool");
+    if ack != Some((1, 2)) {
+        return Err(format!("ack mismatch: {ack:?}"));
+    }
+    Ok(format!("2 envelopes CRC ok; tampered body detected; ack watermark={ack:?}"))
 }
 
 fn scenario_lease_preempt() -> Result<String, String> {

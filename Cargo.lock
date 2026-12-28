@@ -28,6 +28,7 @@ dependencies = [
  "zenith-arbiter",
  "zenith-ipc",
  "zenith-pool",
+ "zenith-shm",
 ]
 
 [[package]]

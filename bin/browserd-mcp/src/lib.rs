@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
 use zenith_pool::WorkerPool;
+use zenith_shm::{FrameValidator, SharedSlots, Slot};
 use zenith_ipc::{
     filter_page, mask_secrets, CapabilityToken, ControlPlane, DesensitizePolicy, DomField,
     RpcRequest, SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
@@ -30,10 +31,14 @@ pub const ERR_HANDOFF: i64 = -32005;
 pub const ERR_NOT_FOUND: i64 = -32006;
 pub const ERR_EGRESS: i64 = -32007;
 pub const ERR_RESOURCE_EXHAUSTED: i64 = -32008;
+pub const ERR_SHM_FRAME: i64 = -32009;
 
 /// 默认全局内存预算（1 GiB）与单会话默认占用（16 MiB）。
 pub const DEFAULT_MEMORY_BUDGET: u64 = 1 << 30;
 pub const DEFAULT_SESSION_BYTES: u64 = 16 << 20;
+
+/// 语义树帧的 schema 标识（SHM 校验用）。
+pub const SEMANTIC_SCHEMA: u64 = 0x5eed_0001;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -87,6 +92,10 @@ pub struct Adapter {
     pub cp: ControlPlane,
     pub arbiter: MemoryArbiter,
     pub pool: Option<WorkerPool>,
+    pub shm: SharedSlots,
+    pub frame_validator: FrameValidator,
+    shm_violations: u32,
+    inject_violation: bool,
     sessions: BTreeMap<String, Session>,
     audit: Vec<AuditEntry>,
     replay: HashMap<WriteTriplet, Value>,
@@ -106,6 +115,10 @@ impl Adapter {
             cp: ControlPlane::new(),
             arbiter: MemoryArbiter::new(DEFAULT_MEMORY_BUDGET),
             pool: None,
+            shm: SharedSlots::new(),
+            frame_validator: FrameValidator::new(SEMANTIC_SCHEMA, 3),
+            shm_violations: 0,
+            inject_violation: false,
             sessions: BTreeMap::new(),
             audit: Vec::new(),
             replay: HashMap::new(),
@@ -159,6 +172,15 @@ impl Adapter {
         &self.pending_actions
     }
 
+    pub fn shm_violations(&self) -> u32 {
+        self.shm_violations
+    }
+
+    /// 测试钩子：让下一次 `semantic.get_tree` 的 SHM 帧在 `SlotReady` 后被篡改（模拟违约子进程）。
+    pub fn inject_shm_violation(&mut self) {
+        self.inject_violation = true;
+    }
+
     fn record_audit(&mut self, actor: &str, method: &str, session_id: &str, outcome: &str, detail: &str) {
         self.audit.push(AuditEntry {
             actor: actor.to_string(),
@@ -169,11 +191,21 @@ impl Adapter {
         });
     }
 
-    /// 处理一行 JSON-RPC 请求，返回一行响应（空行返回空串）。
+    /// 处理一行 JSON-RPC 请求，返回一行响应（空行与 MCP 通知返回空串）。
     pub fn handle_line(&mut self, line: &str) -> String {
         let line = line.trim();
         if line.is_empty() {
             return String::new();
+        }
+        // MCP 通知（无 id）不需要响应
+        if let Ok(v) = serde_json::from_str::<Value>(line) {
+            if v.get("method")
+                .and_then(Value::as_str)
+                .map(|m| m.starts_with("notifications/"))
+                .unwrap_or(false)
+            {
+                return String::new();
+            }
         }
         let resp = match serde_json::from_str::<RpcRequest>(line) {
             Err(e) => json!({"jsonrpc":"2.0","id":null,"error":{"code":ERR_PARSE,"message":e.to_string()}}),
@@ -184,6 +216,22 @@ impl Adapter {
 
     pub fn handle(&mut self, req: RpcRequest) -> Value {
         let id = req.id.clone();
+        // MCP 协议兼容层（stdio）：initialize / tools/list / tools/call
+        match req.method.as_str() {
+            "initialize" => {
+                return ok(
+                    id,
+                    json!({
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "browserd-mcp", "version": env!("CARGO_PKG_VERSION")},
+                    }),
+                );
+            },
+            "tools/list" => return ok(id, json!({"tools": mcp_tools()})),
+            "tools/call" => return self.handle_tools_call(id, &req),
+            _ => {},
+        }
         let token_str = req
             .params
             .get("_capability_token")
@@ -226,6 +274,46 @@ impl Adapter {
                     error(id, code, msg)
                 },
             },
+        }
+    }
+
+    /// MCP `tools/call`：把 `name` + `arguments` 映射回控制面方法，结果包成 MCP content。
+    fn handle_tools_call(&mut self, id: Value, req: &RpcRequest) -> Value {
+        let name = req.param_str("name").unwrap_or_default();
+        if matches!(name.as_str(), "initialize" | "tools/list" | "tools/call") || name.is_empty() {
+            return ok(
+                id,
+                json!({"content": [{"type": "text", "text": format!("invalid tool name: {name}")}], "isError": true}),
+            );
+        }
+        let mut params = match req.params.get("arguments").cloned().unwrap_or_else(|| json!({})) {
+            Value::Object(m) => Value::Object(m),
+            _ => json!({}),
+        };
+        if let Some(tok) = req.params.get("_capability_token") {
+            if let Value::Object(m) = &mut params {
+                m.insert("_capability_token".into(), tok.clone());
+            }
+        }
+        let inner = RpcRequest {
+            jsonrpc: "2.0".into(),
+            id: json!(1),
+            method: name,
+            params,
+        };
+        let resp = self.handle(inner);
+        if let Some(result) = resp.get("result") {
+            let text = serde_json::to_string(result).unwrap_or_default();
+            ok(
+                id,
+                json!({"content": [{"type": "text", "text": text}], "isError": false}),
+            )
+        } else {
+            let msg = resp["error"]["message"].as_str().unwrap_or("error").to_string();
+            ok(
+                id,
+                json!({"content": [{"type": "text", "text": msg}], "isError": true}),
+            )
         }
     }
 
@@ -599,16 +687,48 @@ impl Adapter {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
-        let session = self
-            .sessions
-            .get(&sid)
-            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
-        Ok(json!({
-            "session_id": sid,
-            "url": session.url,
-            "title": session.title,
-            "nodes": session.semantic_nodes,
+        let (url, title, nodes) = {
+            let session = self
+                .sessions
+                .get(&sid)
+                .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+            (session.url.clone(), session.title.clone(), session.semantic_nodes.clone())
+        };
+        // 契约三：语义树帧经双缓冲 SHM 槽 + 主进程侧校验（长度/CRC/schema）
+        let payload = serde_json::to_vec(&json!({
+            "session_id": sid, "url": url, "title": title, "nodes": nodes,
         }))
+        .map_err(|e| (ERR_INVALID_PARAMS, format!("serialize frame failed: {e}")))?;
+        self.shm
+            .write_slot(Slot::A, &payload, SEMANTIC_SCHEMA)
+            .map_err(|e| (ERR_SHM_FRAME, format!("shm slot busy: {e:?}")))?;
+        if self.inject_violation {
+            self.shm.tamper_slot(Slot::A, 0, b'X');
+            self.inject_violation = false;
+        }
+        match self.frame_validator.accept(&mut self.shm, Slot::A) {
+            Ok(frame) => {
+                let value: Value = serde_json::from_slice(&frame)
+                    .map_err(|e| (ERR_INVALID_PARAMS, format!("decode frame failed: {e}")))?;
+                Ok(value)
+            },
+            Err(e) => {
+                self.shm_violations += 1;
+                let kill = self.frame_validator.take_kill_signal();
+                if kill {
+                    // 同一 Worker 连续 N 次校验失败 → 强杀并轮换
+                    let wid = self.sessions.get(&sid).and_then(|s| s.worker_id);
+                    if let (Some(pool), Some(wid)) = (self.pool.as_mut(), wid) {
+                        if let Ok((new_wid, _epoch)) = pool.kill_and_rotate(wid) {
+                            if let Some(s) = self.sessions.get_mut(&sid) {
+                                s.worker_id = Some(new_wid);
+                            }
+                        }
+                    }
+                }
+                Err((ERR_SHM_FRAME, format!("semantic frame dropped: {e:?}")))
+            },
+        }
     }
 
     fn lease_acquire(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
@@ -772,6 +892,63 @@ impl Adapter {
         }
         Ok(json!({"ok": true, "session_id": sid, "field": field, "value": value}))
     }
+}
+
+/// MCP `tools/list` 暴露的控制面工具（与 ACL 方法域一一对应）。
+fn mcp_tools() -> Vec<Value> {
+    let write_props = json!({
+        "session_id": {"type": "string"},
+        "lease_epoch": {"type": "integer"},
+        "request_id": {"type": "string"},
+    });
+    vec![
+        json!({"name": "session.create", "description": "Create a session (Human or whitelisted Agent)",
+               "inputSchema": {"type": "object", "properties": {
+                   "session_id": {"type": "string"}, "agent_id": {"type": "string"},
+                   "domains": {"type": "array", "items": {"type": "string"}},
+                   "url": {"type": "string"}, "bytes": {"type": "integer"},
+                   "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
+                   "required": ["session_id", "lease_epoch", "request_id"]}}),
+        json!({"name": "session.list", "description": "List sessions visible to the token",
+               "inputSchema": {"type": "object", "properties": {}}}),
+        json!({"name": "session.close", "description": "Close a session",
+               "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
+        json!({"name": "navigate", "description": "Navigate a session (Agent restricted by SessionPolicy domains)",
+               "inputSchema": {"type": "object", "properties": {
+                   "session_id": {"type": "string"}, "url": {"type": "string"},
+                   "title": {"type": "string"}, "text": {"type": "string"},
+                   "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
+                   "required": ["session_id", "url", "lease_epoch", "request_id"]}}),
+        json!({"name": "step_action", "description": "Submit an action (click/type/scroll)",
+               "inputSchema": {"type": "object", "properties": {
+                   "session_id": {"type": "string"}, "action": {"type": "string"},
+                   "target": {"type": "string"}, "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
+                   "required": ["session_id", "action", "lease_epoch", "request_id"]}}),
+        json!({"name": "semantic.get_tree", "description": "Read the desensitized semantic tree",
+               "inputSchema": {"type": "object", "properties": {"session_id": {"type": "string"}}, "required": ["session_id"]}}),
+        json!({"name": "lease.acquire", "description": "Acquire an Agent-Owned or Human-Owned lease",
+               "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
+        json!({"name": "lease.renew", "description": "Renew the lease",
+               "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
+        json!({"name": "lease.preempt", "description": "Human-only preemption: bump lease_epoch, clear pending actions, rotate workers",
+               "inputSchema": {"type": "object", "properties": {}}}),
+        json!({"name": "handoff.release", "description": "Human-only: release a Handoff-Suspended session",
+               "inputSchema": {"type": "object", "properties": {"session_id": {"type": "string"}}, "required": ["session_id"]}}),
+        json!({"name": "session.evict_cold", "description": "Human-only: cold-evict a session",
+               "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
+        json!({"name": "policy.set_session", "description": "Human-only: set SessionPolicy for a session",
+               "inputSchema": {"type": "object", "properties": {"session_id": {"type": "string"}}, "required": ["session_id"]}}),
+        json!({"name": "policy.override", "description": "Human-only: override one SessionPolicy field",
+               "inputSchema": {"type": "object", "properties": {"session_id": {"type": "string"}, "field": {"type": "string"}, "value": {}}, "required": ["session_id", "field", "value"]}}),
+        json!({"name": "presentation.attach", "description": "Human-only: attach presentation",
+               "inputSchema": {"type": "object", "properties": {}}}),
+        json!({"name": "presentation.detach", "description": "Human-only: detach presentation",
+               "inputSchema": {"type": "object", "properties": {}}}),
+        json!({"name": "audit.tail", "description": "Human-only: read recent audit entries",
+               "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer"}}}}),
+        json!({"name": "spool.status", "description": "Human-only: spool/memory/worker status",
+               "inputSchema": {"type": "object", "properties": {}}}),
+    ]
 }
 
 fn actor_of(cap: &CapabilityToken) -> String {

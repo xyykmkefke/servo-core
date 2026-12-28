@@ -23,12 +23,13 @@ fn chaos_suite_all_scenarios_pass() {
         out.status.success(),
         "chaos-suite failed\nstdout:\n{stdout}\nstderr:\n{stderr}"
     );
-    assert!(stdout.contains("4/4 PASS"), "stdout:\n{stdout}");
+    assert!(stdout.contains("5/5 PASS"), "stdout:\n{stdout}");
     for name in [
         "shm_violation",
         "worker_kill_rotate",
         "arbiter_high_memory_stress",
         "lease_preempt_and_idempotency",
+        "spool_crc_gating",
     ] {
         assert!(stdout.contains(&format!("[PASS] {name}")), "missing PASS for {name}:\n{stdout}");
     }
