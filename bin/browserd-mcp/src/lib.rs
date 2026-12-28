@@ -17,8 +17,8 @@ use serde_json::{json, Value};
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
 use zenith_pool::WorkerPool;
 use zenith_ipc::{
-    filter_page, CapabilityToken, ControlPlane, DesensitizePolicy, DomField, RpcRequest,
-    SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
+    filter_page, mask_secrets, CapabilityToken, ControlPlane, DesensitizePolicy, DomField,
+    RpcRequest, SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
 };
 
 pub const ERR_PARSE: i64 = -32700;
@@ -498,7 +498,7 @@ impl Adapter {
                 suspended_reason = Some(reason);
             } else {
                 session.url = url.clone();
-                session.title = title.clone();
+                session.title = mask_secrets(&title);
                 session.history.push(url.clone());
                 owner_is_human = matches!(session.owner, Owner::Human);
             }
@@ -523,9 +523,10 @@ impl Adapter {
         let _ = self.arbiter.touch(&sid);
         self.node_counter += 1;
         let root_id = format!("#{}", self.node_counter);
+        // 契约三：返回给 Agent 的语义树同样脱敏（密钥/Token/密码/卡号）
         let nodes = vec![
-            json!({"node_id": root_id, "role": "RootWebArea", "name": title, "url": url}),
-            json!({"node_id": format!("{root_id}-t"), "role": "StaticText", "name": text}),
+            json!({"node_id": root_id, "role": "RootWebArea", "name": mask_secrets(&title), "url": mask_secrets(&url)}),
+            json!({"node_id": format!("{root_id}-t"), "role": "StaticText", "name": mask_secrets(&text)}),
         ];
         let (epoch, policy, parent) = {
             let s = self.sessions.get_mut(&sid).expect("session checked above");

@@ -435,6 +435,40 @@ fn memory_backpressure_and_cold_eviction() {
 }
 
 #[test]
+fn semantic_tree_is_desensitized() {
+    let mut a = adapter();
+    call(
+        &mut a,
+        1,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1", "lease_epoch": 1, "request_id": "c1"}),
+    );
+    let r = call(
+        &mut a,
+        2,
+        "navigate",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1",
+               "url": "https://docs.rs/x?token=abc123", "title": "登录 password=hunter2",
+               "text": "正文 token=SECRET999 与渲染管线", "lease_epoch": 1, "request_id": "n1"}),
+    );
+    assert_eq!(r["result"]["navigated"], json!(true));
+    let r = call(
+        &mut a,
+        3,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
+    let s = r.to_string();
+    assert!(!s.contains("hunter2"), "title secret leaked: {s}");
+    assert!(!s.contains("SECRET999"), "text secret leaked: {s}");
+    assert!(s.contains("[REDACTED]"), "{s}");
+    // session.list 的 title 同样脱敏
+    let r = call(&mut a, 4, "session.list", json!({"_capability_token": HUMAN}));
+    let s = r.to_string();
+    assert!(!s.contains("hunter2"), "session.list leaked: {s}");
+}
+
+#[test]
 fn worker_pool_integration() {
     let exe = PathBuf::from(env!("CARGO_BIN_EXE_browserd-mcp"));
     let worker = exe
