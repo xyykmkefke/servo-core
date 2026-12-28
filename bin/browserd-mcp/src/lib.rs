@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
+use zenith_pool::WorkerPool;
 use zenith_ipc::{
     filter_page, CapabilityToken, ControlPlane, DesensitizePolicy, DomField, RpcRequest,
     SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
@@ -69,6 +70,7 @@ pub struct Session {
     pub page_zoom: f64,
     pub storage_partition: String,
     pub causal_parent: Option<String>,
+    pub worker_id: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +86,7 @@ pub struct Adapter {
     pub tokens: TokenRegistry,
     pub cp: ControlPlane,
     pub arbiter: MemoryArbiter,
+    pub pool: Option<WorkerPool>,
     sessions: BTreeMap<String, Session>,
     audit: Vec<AuditEntry>,
     replay: HashMap<WriteTriplet, Value>,
@@ -102,6 +105,7 @@ impl Adapter {
             tokens,
             cp: ControlPlane::new(),
             arbiter: MemoryArbiter::new(DEFAULT_MEMORY_BUDGET),
+            pool: None,
             sessions: BTreeMap::new(),
             audit: Vec::new(),
             replay: HashMap::new(),
@@ -117,6 +121,13 @@ impl Adapter {
 
     pub fn with_memory_budget(mut self, budget: u64) -> Self {
         self.arbiter = MemoryArbiter::new(budget);
+        self
+    }
+
+    /// 接入可轮换内容子进程池：`session.create` 取 Worker，`session.close`/`evict_cold` 关闭，
+    /// `lease.preempt` 强杀轮换（写 `GAP_MARKER` 并递增 `producer_epoch`）。
+    pub fn with_worker_pool(mut self, pool: WorkerPool) -> Self {
+        self.pool = Some(pool);
         self
     }
 
@@ -233,10 +244,30 @@ impl Adapter {
             "semantic.get_tree" => self.semantic_get_tree(req),
             "lease.acquire" | "lease.renew" => self.lease_acquire(cap, req),
             "lease.preempt" => {
-                // `authorize_and_record` 已递增 lease_epoch；这里只清空待执行动作队列
+                // `authorize_and_record` 已递增 lease_epoch；这里清空待执行动作队列并轮换 Worker
                 let cleared = self.pending_actions.len();
                 self.pending_actions.clear();
-                Ok(json!({"lease_epoch": self.cp.lease_epoch, "cleared_actions": cleared}))
+                let mut rotated = Vec::new();
+                if let Some(pool) = self.pool.as_mut() {
+                    let ids: Vec<(String, u64)> = self
+                        .sessions
+                        .iter()
+                        .filter_map(|(sid, s)| s.worker_id.map(|w| (sid.clone(), w)))
+                        .collect();
+                    for (sid, wid) in ids {
+                        if let Ok((new_wid, new_epoch)) = pool.kill_and_rotate(wid) {
+                            if let Some(s) = self.sessions.get_mut(&sid) {
+                                s.worker_id = Some(new_wid);
+                            }
+                            rotated.push(json!({"session_id": sid, "worker_id": new_wid, "epoch": new_epoch}));
+                        }
+                    }
+                }
+                Ok(json!({
+                    "lease_epoch": self.cp.lease_epoch,
+                    "cleared_actions": cleared,
+                    "rotated_workers": rotated,
+                }))
             },
             "handoff.release" => self.handoff_release(req),
             "session.evict_cold" => self.session_evict_cold(req),
@@ -277,7 +308,16 @@ impl Adapter {
                     "sessions": self.arbiter.sessions().count(),
                     "evicted": self.arbiter.evicted().len(),
                 });
-                Ok(json!({"next_seq": next_seq, "ack": ack, "memory": memory}))
+                let workers = self.pool.as_ref().map(|p| {
+                    json!({
+                        "active": p.active().len(),
+                        "spares": p.spare_count(),
+                        "epoch": p.epoch(),
+                        "rotations": p.rotations(),
+                        "gaps": p.gaps().len(),
+                    })
+                });
+                Ok(json!({"next_seq": next_seq, "ack": ack, "memory": memory, "workers": workers}))
             },
             other => Err((ERR_INVALID_PARAMS, format!("unknown method: {other}"))),
         }
@@ -307,7 +347,7 @@ impl Adapter {
         };
         let epoch = self.cp.lease_epoch;
         let url = req.param_str("url").unwrap_or_default();
-        let session = Session {
+        let mut session = Session {
             session_id: sid.clone(),
             owner: owner.clone(),
             lease_epoch: epoch,
@@ -324,6 +364,7 @@ impl Adapter {
             page_zoom: 1.0,
             storage_partition: format!("partition-{sid}"),
             causal_parent: None,
+            worker_id: None,
         };
         let bytes = req.param_u64("bytes").unwrap_or(DEFAULT_SESSION_BYTES);
         let render = if matches!(owner, Owner::Human) {
@@ -360,6 +401,15 @@ impl Adapter {
                 s.evicted = true;
             }
         }
+        // 接入子进程池时为新会话取一个 Worker（预热备用池优先）
+        if let Some(pool) = self.pool.as_mut() {
+            let (worker_id, worker_epoch) = pool
+                .acquire()
+                .map_err(|e| (ERR_INVALID_PARAMS, format!("worker acquire failed: {e}")))?;
+            session.worker_id = Some(worker_id);
+            let _ = worker_epoch;
+        }
+        let worker_id = session.worker_id;
         self.sessions.insert(sid.clone(), session);
         Ok(json!({
             "session_id": sid,
@@ -367,6 +417,7 @@ impl Adapter {
             "owner": owner.label(),
             "policy": policy_json(&policy),
             "bytes": bytes,
+            "worker_id": worker_id,
         }))
     }
 
@@ -398,10 +449,13 @@ impl Adapter {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
-        if self.sessions.remove(&sid).is_none() {
+        let Some(session) = self.sessions.remove(&sid) else {
             return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
-        }
+        };
         let _ = self.arbiter.remove(&sid);
+        if let (Some(pool), Some(wid)) = (self.pool.as_mut(), session.worker_id) {
+            let _ = pool.close(wid);
+        }
         Ok(json!({"closed": true, "session_id": sid}))
     }
 
@@ -624,8 +678,13 @@ impl Adapter {
             },
             Err(e) => return Err((ERR_INVALID_PARAMS, format!("{e:?}"))),
         };
+        let mut worker_id = None;
         if let Some(s) = self.sessions.get_mut(&sid) {
             s.evicted = true;
+            worker_id = s.worker_id.take();
+        }
+        if let (Some(pool), Some(wid)) = (self.pool.as_mut(), worker_id) {
+            let _ = pool.close(wid);
         }
         let value = serde_json::to_value(&record).unwrap_or(Value::Null);
         self.evicted.push(value.clone());

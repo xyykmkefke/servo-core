@@ -27,6 +27,7 @@ dependencies = [
  "serde_json",
  "zenith-arbiter",
  "zenith-ipc",
+ "zenith-pool",
 ]
 
 [[package]]

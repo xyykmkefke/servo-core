@@ -1,6 +1,7 @@
 //! Gate 3 · browserd-mcp 完整适配器集成测试。
 
 use std::fs;
+use std::path::PathBuf;
 
 use browserd_mcp::{
     default_registry, Adapter, ERR_EGRESS, ERR_FORBIDDEN, ERR_HANDOFF, ERR_INVALID_PARAMS,
@@ -9,6 +10,7 @@ use browserd_mcp::{
 use serde_json::{json, Value};
 use zenith_arbiter::{LeaseState, RenderState};
 use zenith_ipc::CapabilityToken;
+use zenith_pool::{WorkerPool, WorkerSpec};
 
 const HUMAN: &str = "human-socketpair-token";
 const AGENT: &str = "agent-pairing-issued-token";
@@ -430,6 +432,80 @@ fn memory_backpressure_and_cold_eviction() {
     );
     assert_eq!(r["result"]["closed"], json!(true));
     assert_eq!(a.arbiter.in_use(), 0);
+}
+
+#[test]
+fn worker_pool_integration() {
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_browserd-mcp"));
+    let worker = exe
+        .parent()
+        .unwrap()
+        .join(format!("mock-worker{}", std::env::consts::EXE_SUFFIX));
+    assert!(worker.is_file(), "mock-worker not built next to browserd-mcp: {}", worker.display());
+    let spool = std::env::temp_dir().join(format!("browserd_mcp_pool_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&spool);
+    let pool = WorkerPool::new(WorkerSpec::new(&worker), 1, &spool, "mcp-pool", 1).unwrap();
+    let tokens = default_registry(AGENT, HUMAN, "a7", &["agent-a7-s1".to_string()]);
+    let mut a = Adapter::new(tokens).with_worker_pool(pool);
+
+    // session.create 取 Worker（预热备用池优先）
+    let r = call(
+        &mut a,
+        1,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1", "lease_epoch": 1, "request_id": "c1"}),
+    );
+    let w1 = r["result"]["worker_id"].as_u64().unwrap();
+    assert_eq!(a.pool.as_ref().unwrap().active().len(), 1);
+    assert_eq!(a.pool.as_ref().unwrap().spare_count(), 0);
+
+    // session.close 关闭 Worker
+    let r = call(
+        &mut a,
+        2,
+        "session.close",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1", "lease_epoch": 1, "request_id": "x1"}),
+    );
+    assert_eq!(r["result"]["closed"], json!(true));
+    assert_eq!(a.pool.as_ref().unwrap().active().len(), 0);
+
+    // 再建会话 → 现 spawn 新 Worker
+    let r = call(
+        &mut a,
+        3,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "human-s2", "lease_epoch": 1, "request_id": "c2"}),
+    );
+    let w2 = r["result"]["worker_id"].as_u64().unwrap();
+    assert_ne!(w1, w2);
+
+    // lease.preempt → 轮换 Worker（写 GAP_MARKER、epoch 递增）
+    let r = call(&mut a, 4, "lease.preempt", json!({"_capability_token": HUMAN}));
+    assert_eq!(r["result"]["lease_epoch"], json!(2));
+    let rotated = r["result"]["rotated_workers"].as_array().unwrap();
+    assert_eq!(rotated.len(), 1);
+    assert_eq!(rotated[0]["session_id"], json!("human-s2"));
+    assert_eq!(rotated[0]["epoch"], json!(2));
+    let pool = a.pool.as_ref().unwrap();
+    assert_eq!(pool.rotations(), 1);
+    assert_eq!(pool.gaps(), &[(1, 1, 1)]);
+
+    // spool.status 带 workers 统计
+    let r = call(&mut a, 5, "spool.status", json!({"_capability_token": HUMAN}));
+    assert_eq!(r["result"]["workers"]["active"], json!(1));
+    assert_eq!(r["result"]["workers"]["rotations"], json!(1));
+    assert_eq!(r["result"]["workers"]["gaps"], json!(1));
+
+    // evict_cold 关闭 Worker
+    let r = call(
+        &mut a,
+        6,
+        "session.evict_cold",
+        json!({"_capability_token": HUMAN, "session_id": "human-s2", "lease_epoch": 2, "request_id": "e1"}),
+    );
+    assert_eq!(r["result"]["evicted"]["session_id"], json!("human-s2"));
+    assert_eq!(a.pool.as_ref().unwrap().active().len(), 0);
+    let _ = fs::remove_dir_all(&spool);
 }
 
 #[test]
