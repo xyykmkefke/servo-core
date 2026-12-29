@@ -48,13 +48,18 @@ def call(i, method, params):
     return json.loads(line)
 
 
+_req_counter = 0
+
+
 def step(i, action, **kw):
+    global _req_counter
+    _req_counter += 1
     params = {
         "_capability_token": HUMAN,
         "session_id": "human-s1",
         "action": action,
         "lease_epoch": 1,
-        "request_id": f"s{i}",
+        "request_id": f"l{_req_counter}",
     }
     params.update(kw)
     return call(i, "step_action", params)
@@ -78,11 +83,15 @@ for attempt in range(1, 4):
     if nav_result.get("title") or nav_result.get("url", "").startswith("https://practicetestautomation.com"):
         break
     time.sleep(2)
-for attempt in range(1, 31):
-    r = step(20 + attempt, "evaluate", script="document.readyState")
-    if str(r.get("result", {}).get("result", "")) == "complete":
+for attempt in range(1, 151):
+    r = step(
+        20 + attempt,
+        "evaluate",
+        script="(() => { const u = document.querySelector('#username'); const p = document.querySelector('#password'); const s = document.querySelector('#submit'); return (u && p && s && document.readyState === 'complete') ? 'ready' : 'pending'; })()",
+    )
+    if str(r.get("result", {}).get("result", "")) == "ready":
         break
-    step(60 + attempt, "wait", text="500")
+    step(2000 + attempt, "wait", text="1000")
 step(3, "type", target="#username", text="student")
 step(4, "type", target="#password", text="Password123")
 step(5, "click", target="#submit")
@@ -97,7 +106,7 @@ for attempt in range(1, 6):
     login_result = str(r.get("result", {}).get("result", ""))
     if "Logged In Successfully" in login_result or "logged-in-successfully" in login_result:
         break
-    step(10 + attempt, "wait", text="3000")
+    step(50 + attempt, "wait", text="3000")
 print("login_result:", login_result)
 logged_in = "Logged In Successfully" in login_result or "logged-in-successfully" in login_result
 

@@ -12,6 +12,12 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 - `zenith-arbiter` 新增 5 个测试：LRU 多会话驱逐顺序（`lru_order_and_multi_eviction`）、精确预算不驱逐（`exact_budget_fit_does_not_evict`）、可驱逐性矩阵（`evictability_matrix`）、恢复预算与错误路径（`restore_respects_budget_and_errors`）、重复/缺失会话错误（`duplicate_and_missing_session_errors`）。
 - `cargo test --workspace`：34 passed（Linux）/ 33 passed（Windows）。
+- WPT 扩展（`gate3/wpt-results.md`、`gate3/探针清单.md` B16/§4）：`html/semantics` 3208（3031 as expected）、`html/canvas` 4099（4078 as expected）、`html/browsers` 841（833 as expected）、`html/` 小目录 10 个 614（358 as expected + 91 skipped）；新增 `gate3/wpt-run.sh` 复现脚本。
+- 端到端复跑（WSL2，fmt/clippy 后代码）：`e2e_drive.py`（单进程 + `--multiprocess`）、`key_screenshot_e2e.py`、`interaction_e2e.py`、`form_controls_e2e.py`、`real_worker_e2e.py`、`login_flow.py`、`login_flow_negative.py`、`logout_flow.py`、`login_flow_site2.py`、`captcha_handoff.py` 全部 `EXIT=0`。
+
+### Fixed
+
+- `gate3/servo-bridge/login_flow.py`、`login_flow_negative.py`、`logout_flow.py`：等待 `document.readyState === 'complete'` 且 `#username`/`#password`/`#submit` 就绪（最多 150s）后再输入，避免慢加载站点在 `DOMContentLoaded` 处理器挂载前点击导致 `not-found`/`Your username is invalid!`；`logout_flow.py` 的 `request_id` 改为全局唯一计数，避免 browserd-mcp 幂等缓存命中旧响应。
 
 ## v1.0.0 — 2026-12-29
 

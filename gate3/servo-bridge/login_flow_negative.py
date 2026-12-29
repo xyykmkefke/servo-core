@@ -66,7 +66,7 @@ for attempt in range(1, 4):
     if nav_result.get("title") or nav_result.get("url", "").startswith("https://practicetestautomation.com"):
         break
     time.sleep(2)
-for attempt in range(1, 31):
+for attempt in range(1, 151):
     r = call(
         20 + attempt,
         "step_action",
@@ -74,21 +74,21 @@ for attempt in range(1, 31):
             "_capability_token": HUMAN,
             "session_id": "human-s1",
             "action": "evaluate",
-            "script": "document.readyState",
+            "script": "(() => { const u = document.querySelector('#username'); const p = document.querySelector('#password'); const s = document.querySelector('#submit'); return (u && p && s && document.readyState === 'complete') ? 'ready' : 'pending'; })()",
             "lease_epoch": 1,
             "request_id": f"rs{attempt}",
         },
     )
-    if str(r.get("result", {}).get("result", "")) == "complete":
+    if str(r.get("result", {}).get("result", "")) == "ready":
         break
     call(
-        60 + attempt,
+        1000 + attempt,
         "step_action",
         {
             "_capability_token": HUMAN,
             "session_id": "human-s1",
             "action": "wait",
-            "text": "500",
+            "text": "1000",
             "lease_epoch": 1,
             "request_id": f"rsw{attempt}",
         },

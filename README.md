@@ -130,11 +130,13 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
   - `html/` 子集（`rendering`/`syntax`/`webappapis`/`interaction`/`editing`）：`Ran 1821 tests finished in 2916.1 seconds. 1816 ran as expected. 4 tests crashed unexpectedly • 1 tests had unexpected subtest results`（CRASH：`video-aspect-ratio.html`、`video-default-object-width-constrained-by-max-height.html`、`video-default-object-height-constrained-by-max-width.html`、`document-write/contentType.window.html`；unexpected：`document-write/iframe_005.html` PASS [expected FAIL]）。
   - `html/semantics`：`Ran 3208 tests finished in 6268.4 seconds. • 3031 ran as expected. • 150 tests crashed unexpectedly • 5 tests had errors unexpectedly • 18 tests timed out unexpectedly • 16 tests had unexpected subtest results`（失败集中在媒体栈：`media-elements` 110 CRASH/15 TIMEOUT、`the-video-element` 19 CRASH/1 TIMEOUT、`the-audio-element` 13 CRASH）。
   - `html/canvas`：`Ran 4099 tests finished in 631.4 seconds. • 4078 ran as expected. • 12 tests crashed unexpectedly • 1 tests had errors unexpectedly • 3 tests timed out unexpectedly • 1 tests passed unexpectedly • 8 tests had unexpected subtest results`（`imagebitmap/createImageBitmap-*` 与 `wide-gamut-canvas` 视频用例 CRASH/TIMEOUT；`OffscreenRenderingContextId` 缺 `webgl`）。
+  - `html/browsers`：`Ran 841 tests finished in 3690.6 seconds. • 833 ran as expected. • 4 tests crashed unexpectedly • 1 tests unexpectedly okay • 4 tests had unexpected subtest results`（4 CRASH：`read-media/cross-origin-video.html`、`read-media/pageload-video.html`、`window-open-aboutblank.html`、`indexed-browsing-contexts-02.html`）。
+  - `html/` 小目录（10 个目录）：`Ran 614 tests finished in 2959.3 seconds. • 358 ran as expected. • 91 skipped. • 1 tests crashed unexpectedly • 13 tests had errors unexpectedly • 29 tests timed out unexpectedly • 1 tests unexpectedly okay • 245 tests had unexpected subtest results`（失败集中在 Reporting API、Service Worker/Cache Storage、SharedArrayBuffer 未实现）。
   - 核心子集 19 测试全过；`html/dom` 391 全过；`GamepadEvent` 用 `--features "…,gamepad"` 重编后复测通过；`/storage/` 失败根因为 Servo 上游未实现 Storage Buckets API（`navigator.storageBuckets is undefined`）。
 
 ## 未做与边界
 
-- WPT 未全量：`html/browsers` 与 `html/` 小目录重跑中，`css/`（38,970 文件）、`fetch/`、`workers/` 等未跑；`html/semantics` 与 `html/canvas` 已跑完。
+- WPT 未全量：`html/` 已跑 `dom`、`rendering`/`syntax`/`webappapis`/`interaction`/`editing`、`semantics`、`canvas`、`browsers` 与 10 个小目录；`css/` 代表目录运行中，`css/` 全量（38,970 文件）、`fetch/`、`workers/` 等未跑。
 - Storage Buckets API 与 `StorageManager.estimate().usageDetails`：Servo 0.9.0/fork 未实现，属上游缺失（servo/servo#50077 为存储后端 RFC）。
 - 真实站点流程依赖公开网络与站点结构（`login_flow*.py` 使用公开凭据 `student`/`Password123`、`tomsmith`/`SuperSecretPassword!`）；验证码不自动求解。
 - Windows 构建需 `C:\tmp\*.bat`（vcvars64 + D 盘 target + 磁盘守卫）；`cargo fmt --all -- --check` 0 差异、`cargo clippy --workspace --all-targets` 0 警告（`zenith-ipc` 两个公开 API 的 `too_many_arguments` 以 `#[allow]` 保留）；CI 已加 `cargo fmt --check` 步骤。
