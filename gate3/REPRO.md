@@ -77,24 +77,30 @@ python3 gate3/servo-bridge/real_worker_e2e.py
 
 ## 3. B16 WPT（真实 Servo `servoshell`）
 
+推荐用脚本（参数化目录、进程数、日志）：
+
 ```bash
-export PATH=/root/.local/bin:$PATH
+cd /root/g3/servo-core/gate3
+./wpt-run.sh dom-full dom/                          # 全量 dom/（865 测试）
+./wpt-run.sh html-semantics html/semantics/         # 3208 测试
+./wpt-run.sh html-canvas html/canvas/               # 4099 测试
+./wpt-run.sh css-color css/css-color/               # css 代表目录
+```
+
+等价的手动命令（`--processes 4 --timeout-multiplier 4`）：
+
+```bash
+export PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 cd /root/g0c/servo
-# 核心子集（19 测试全过）
-./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 2 \
-  dom/nodes/Node-childNodes.html dom/events/Event-constructors.any.html ...
-# 扩跑（868 测试：825 通过、1 TIMEOUT、36 unexpected subtest）
-./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 2 \
-  --timeout-multiplier 4 dom/events dom/nodes url console hr-time gamepad touch-events storage
+./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update \
+  --processes 4 --timeout-multiplier 4 dom/
 # GamepadEvent 复测（需 gamepad feature 重编 servoshell）
 RUSTUP_TOOLCHAIN=1.99.1-x86_64-unknown-linux-gnu CARGO_TARGET_DIR=/root/g0c/target-linux \
   cargo build --offline --bin servoshell --no-default-features \
   --features "bundled,harfrust,js_jit,multiprocess,gamepad" -j 4
-./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 1 \
-  dom/events/Event-timestamp-high-resolution.https.html
 ```
 
-预期：GamepadEvent 复测 `TEST_END: Test OK. Subtests passed 1/1. Unexpected 0`（exit 0）；扩跑失败集中在 `/storage/`（Storage Buckets API 未实现）与 `moveBefore-range-iframe-crash.html`（TIMEOUT）。日志：`/root/g3/wpt-expand.log`、`/root/g3/wpt-gamepad-retest.log`。
+预期：全量 `dom/` `Ran 865 tests … 863 ran as expected`；`html/semantics` `3031 ran as expected`（媒体栈缺失导致 150 CRASH / 18 TIMEOUT）；`html/canvas` `4078 ran as expected`；各目录汇总表见 [`wpt-results.md`](wpt-results.md)。日志：`/root/g3/wpt-*.log`（镜像 `D:/capy-build/wpt-logs/`）。
 
 ## 4. B17 站点基线与性能基线
 
