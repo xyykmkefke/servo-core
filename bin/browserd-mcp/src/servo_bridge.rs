@@ -71,7 +71,8 @@ impl ServoBridge {
         if v.get("ok").and_then(Value::as_bool) == Some(true) {
             Ok(v)
         } else {
-            Err(v.get("error")
+            Err(v
+                .get("error")
                 .and_then(Value::as_str)
                 .unwrap_or("bridge error")
                 .to_string())
@@ -103,7 +104,10 @@ impl ServoBridge {
     }
 
     pub fn history(&mut self, direction: &str, amount: u64) -> Result<Value, String> {
-        self.request("history", json!({ "direction": direction, "amount": amount }))
+        self.request(
+            "history",
+            json!({ "direction": direction, "amount": amount }),
+        )
     }
 
     pub fn mouse(&mut self, params: Value) -> Result<Value, String> {

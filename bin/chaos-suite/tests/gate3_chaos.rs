@@ -8,7 +8,11 @@ fn chaos_suite_all_scenarios_pass() {
     let exe = PathBuf::from(env!("CARGO_BIN_EXE_chaos-suite"));
     let dir = exe.parent().unwrap().to_path_buf();
     let worker = dir.join(format!("mock-worker{}", std::env::consts::EXE_SUFFIX));
-    assert!(worker.is_file(), "mock-worker binary not built next to chaos-suite: {}", worker.display());
+    assert!(
+        worker.is_file(),
+        "mock-worker binary not built next to chaos-suite: {}",
+        worker.display()
+    );
     let spool = std::env::temp_dir().join(format!("chaos_suite_test_{}", std::process::id()));
     let out = Command::new(&exe)
         .arg("--worker")
@@ -31,6 +35,9 @@ fn chaos_suite_all_scenarios_pass() {
         "lease_preempt_and_idempotency",
         "spool_crc_gating",
     ] {
-        assert!(stdout.contains(&format!("[PASS] {name}")), "missing PASS for {name}:\n{stdout}");
+        assert!(
+            stdout.contains(&format!("[PASS] {name}")),
+            "missing PASS for {name}:\n{stdout}"
+        );
     }
 }

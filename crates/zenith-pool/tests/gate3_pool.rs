@@ -41,7 +41,9 @@ fn kill_and_rotate_bumps_epoch_and_writes_gap_marker() {
     assert_ne!(w1, w2);
 
     // epoch 1 写一条 visit（seq 1）
-    let seq = pool.emit(w1, "visit", visit_body("n-pool-1", "池")).unwrap();
+    let seq = pool
+        .emit(w1, "visit", visit_body("n-pool-1", "池"))
+        .unwrap();
     assert_eq!(seq, 1);
 
     // 强杀 w1 → 轮换：epoch 2，旧 epoch 未消费区间写 GAP_MARKER
@@ -54,7 +56,9 @@ fn kill_and_rotate_bumps_epoch_and_writes_gap_marker() {
     assert!(pool.active().iter().any(|w| w.id == w3));
 
     // 新 epoch 写事件（seq 1）
-    let seq2 = pool.emit(w3, "visit", visit_body("n-pool-2", "新纪元")).unwrap();
+    let seq2 = pool
+        .emit(w3, "visit", visit_body("n-pool-2", "新纪元"))
+        .unwrap();
     assert_eq!(seq2, 1);
 
     // 读 spool 全部行：visit(epoch1,seq1)、gap_marker(epoch1,seq2)、visit(epoch2,seq1)
@@ -68,7 +72,10 @@ fn kill_and_rotate_bumps_epoch_and_writes_gap_marker() {
     assert!(lines
         .iter()
         .any(|e| e["kind"] == "visit" && e["producer_epoch"] == 1 && e["event_seq"] == 1));
-    let gap = lines.iter().find(|e| e["kind"] == "gap_marker").expect("gap_marker written");
+    let gap = lines
+        .iter()
+        .find(|e| e["kind"] == "gap_marker")
+        .expect("gap_marker written");
     assert_eq!(gap["producer_epoch"], 1);
     assert_eq!(gap["body"]["from_seq"], 2);
     assert_eq!(gap["body"]["to_seq"], 2);

@@ -135,7 +135,7 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 - WPT 未全量：`html/` 其余（`semantics` 3514、`canvas` 3485、`browsers` 1075 等）、`css/`（38,970 文件）、`fetch/`、`workers/` 等未跑。
 - Storage Buckets API 与 `StorageManager.estimate().usageDetails`：Servo 0.9.0/fork 未实现，属上游缺失（servo/servo#50077 为存储后端 RFC）。
 - 真实站点流程依赖公开网络与站点结构（`login_flow*.py` 使用公开凭据 `student`/`Password123`、`tomsmith`/`SuperSecretPassword!`）；验证码不自动求解。
-- Windows 构建需 `C:\tmp\*.bat`（vcvars64 + D 盘 target + 磁盘守卫）；`cargo fmt --check` 既有格式差异未整体重排；clippy 剩 2 个 `too_many_arguments` 提示。
+- Windows 构建需 `C:\tmp\*.bat`（vcvars64 + D 盘 target + 磁盘守卫）；`cargo fmt --all -- --check` 0 差异、`cargo clippy --workspace --all-targets` 0 警告（`zenith-ipc` 两个公开 API 的 `too_many_arguments` 以 `#[allow]` 保留）；CI 已加 `cargo fmt --check` 步骤。
 
 ## 更新日志
 

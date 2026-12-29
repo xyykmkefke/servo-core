@@ -26,6 +26,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
       - name: cargo test --workspace
         run: cargo test --workspace --locked
 

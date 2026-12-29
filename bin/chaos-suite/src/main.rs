@@ -29,7 +29,7 @@ fn main() -> ExitCode {
             other => {
                 eprintln!("chaos-suite: unknown argument: {other}");
                 return ExitCode::from(2);
-            },
+            }
         }
     }
     let worker = worker.unwrap_or_else(default_worker_path);
@@ -39,20 +39,26 @@ fn main() -> ExitCode {
 
     let scenarios: Vec<(&str, Result<String, String>)> = vec![
         ("shm_violation", scenario_shm_violation()),
-        ("worker_kill_rotate", scenario_worker_kill_rotate(&worker, &spool)),
+        (
+            "worker_kill_rotate",
+            scenario_worker_kill_rotate(&worker, &spool),
+        ),
         ("arbiter_high_memory_stress", scenario_arbiter_stress()),
         ("lease_preempt_and_idempotency", scenario_lease_preempt()),
         ("spool_crc_gating", scenario_spool_crc_gating(&spool)),
     ];
     let total = scenarios.len();
     let mut passed = 0usize;
-    println!("chaos-suite: {total} scenarios (worker={})", worker.display());
+    println!(
+        "chaos-suite: {total} scenarios (worker={})",
+        worker.display()
+    );
     for (name, result) in &scenarios {
         match result {
             Ok(detail) => {
                 passed += 1;
                 println!("[PASS] {name}: {detail}");
-            },
+            }
             Err(err) => println!("[FAIL] {name}: {err}"),
         }
     }
@@ -74,21 +80,28 @@ fn default_worker_path() -> PathBuf {
 fn scenario_shm_violation() -> Result<String, String> {
     let mut slots = SharedSlots::new();
     let mut v = FrameValidator::new(0x5eed, 3);
-    slots.write_slot(Slot::A, b"frame-1", 0x5eed).map_err(|e| format!("{e:?}"))?;
+    slots
+        .write_slot(Slot::A, b"frame-1", 0x5eed)
+        .map_err(|e| format!("{e:?}"))?;
     slots.tamper_slot(Slot::A, 0, b'X');
     match v.accept(&mut slots, Slot::A) {
-        Err(FrameError::CrcMismatch { .. }) => {},
+        Err(FrameError::CrcMismatch { .. }) => {}
         other => return Err(format!("expected CrcMismatch, got {other:?}")),
     }
     // 正常帧清零连续失败计数
-    slots.write_slot(Slot::A, b"good", 0x5eed).map_err(|e| format!("{e:?}"))?;
-    v.accept(&mut slots, Slot::A).map_err(|e| format!("{e:?}"))?;
+    slots
+        .write_slot(Slot::A, b"good", 0x5eed)
+        .map_err(|e| format!("{e:?}"))?;
+    v.accept(&mut slots, Slot::A)
+        .map_err(|e| format!("{e:?}"))?;
     if v.consecutive_failures() != 0 {
         return Err("good frame did not reset consecutive failures".into());
     }
     // 连续 3 次违约 → 强杀信号
     for _ in 0..3 {
-        slots.write_slot(Slot::A, b"frame", 0x5eed).map_err(|e| format!("{e:?}"))?;
+        slots
+            .write_slot(Slot::A, b"frame", 0x5eed)
+            .map_err(|e| format!("{e:?}"))?;
         slots.tamper_slot(Slot::A, 0, b'!');
         let _ = v.accept(&mut slots, Slot::A);
     }
@@ -113,12 +126,14 @@ fn scenario_worker_kill_rotate(worker: &Path, spool: &Path) -> Result<String, St
     if e1 != 1 {
         return Err(format!("expected epoch 1, got {e1}"));
     }
-    pool.emit(w1, "visit", visit_body("n-chaos-1", "混沌", 1)).map_err(|e| e.to_string())?;
+    pool.emit(w1, "visit", visit_body("n-chaos-1", "混沌", 1))
+        .map_err(|e| e.to_string())?;
     let (w2, e2) = pool.kill_and_rotate(w1).map_err(|e| e.to_string())?;
     if e2 != 2 {
         return Err(format!("expected epoch 2 after rotate, got {e2}"));
     }
-    pool.emit(w2, "visit", visit_body("n-chaos-2", "新纪元", 2)).map_err(|e| e.to_string())?;
+    pool.emit(w2, "visit", visit_body("n-chaos-2", "新纪元", 2))
+        .map_err(|e| e.to_string())?;
 
     let mut kinds: Vec<String> = Vec::new();
     let mut gap_ok = false;
@@ -151,7 +166,10 @@ fn scenario_worker_kill_rotate(worker: &Path, spool: &Path) -> Result<String, St
         return Err(format!("gaps={:?}", pool.gaps()));
     }
     pool.shutdown();
-    Ok(format!("epoch 1→2, gaps={:?}, spool events={kinds:?}", pool.gaps()))
+    Ok(format!(
+        "epoch 1→2, gaps={:?}, spool events={kinds:?}",
+        pool.gaps()
+    ))
 }
 
 fn visit_body(node_id: &str, title: &str, lease_epoch: u64) -> Map<String, Value> {
@@ -200,8 +218,12 @@ fn scenario_arbiter_stress() -> Result<String, String> {
         };
         let lease = match next() % 4 {
             0 => LeaseState::HumanOwned,
-            1 => LeaseState::AgentOwned { agent_id: "a7".into() },
-            2 => LeaseState::HandoffSuspended { reason: "egress".into() },
+            1 => LeaseState::AgentOwned {
+                agent_id: "a7".into(),
+            },
+            2 => LeaseState::HandoffSuspended {
+                reason: "egress".into(),
+            },
             _ => LeaseState::Unowned,
         };
         let evicted_before = arb.evicted().len();
@@ -209,14 +231,17 @@ fn scenario_arbiter_stress() -> Result<String, String> {
             Ok(()) => {
                 created += 1;
                 evictions += arb.evicted().len() - evicted_before;
-            },
+            }
             Err(ArbiterError::ResourceExhausted { .. }) => backpressure += 1,
             Err(e) => return Err(format!("unexpected error: {e:?}")),
         }
         if arb.in_use() > budget {
             return Err(format!("in_use {} > budget {budget}", arb.in_use()));
         }
-        let ids: Vec<String> = arb.sessions().map(|s| s.record.session_id.clone()).collect();
+        let ids: Vec<String> = arb
+            .sessions()
+            .map(|s| s.record.session_id.clone())
+            .collect();
         if !ids.is_empty() {
             let id = ids[next() % ids.len()].clone();
             let _ = arb.touch(&id);
@@ -250,7 +275,9 @@ fn scenario_spool_crc_gating(spool: &Path) -> Result<String, String> {
     body.insert("text".into(), json!("CRC 与 ack 水位"));
     body.insert("actor".into(), json!("human"));
     body.insert("lease_epoch".into(), json!(1));
-    writer.append("visit", body.clone()).map_err(|e| e.to_string())?;
+    writer
+        .append("visit", body.clone())
+        .map_err(|e| e.to_string())?;
     let mut body2 = body.clone();
     body2.insert("node_id".into(), json!("n-spool-2"));
     writer.append("visit", body2).map_err(|e| e.to_string())?;
@@ -291,7 +318,9 @@ fn scenario_spool_crc_gating(spool: &Path) -> Result<String, String> {
     if ack != Some((1, 2)) {
         return Err(format!("ack mismatch: {ack:?}"));
     }
-    Ok(format!("2 envelopes CRC ok; tampered body detected; ack watermark={ack:?}"))
+    Ok(format!(
+        "2 envelopes CRC ok; tampered body detected; ack watermark={ack:?}"
+    ))
 }
 
 fn scenario_lease_preempt() -> Result<String, String> {

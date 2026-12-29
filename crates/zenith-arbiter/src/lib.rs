@@ -114,8 +114,10 @@ impl MemoryArbiter {
     }
 
     pub fn is_evictable(s: &SessionMem) -> bool {
-        matches!(s.render, RenderState::DetachedSemantic | RenderState::FrozenSuspended)
-            && matches!(s.lease, LeaseState::Unowned)
+        matches!(
+            s.render,
+            RenderState::DetachedSemantic | RenderState::FrozenSuspended
+        ) && matches!(s.lease, LeaseState::Unowned)
     }
 
     /// 登记一个已存在会话（不触发驱逐）。
@@ -200,43 +202,61 @@ impl MemoryArbiter {
     pub fn touch(&mut self, session_id: &str) -> Result<(), ArbiterError> {
         self.tick += 1;
         let tick = self.tick;
-        let s = self.sessions.get_mut(session_id).ok_or_else(|| ArbiterError::NotFound {
-            session_id: session_id.to_string(),
-        })?;
+        let s = self
+            .sessions
+            .get_mut(session_id)
+            .ok_or_else(|| ArbiterError::NotFound {
+                session_id: session_id.to_string(),
+            })?;
         s.last_used = tick;
         Ok(())
     }
 
-    pub fn set_render(&mut self, session_id: &str, render: RenderState) -> Result<(), ArbiterError> {
-        let s = self.sessions.get_mut(session_id).ok_or_else(|| ArbiterError::NotFound {
-            session_id: session_id.to_string(),
-        })?;
+    pub fn set_render(
+        &mut self,
+        session_id: &str,
+        render: RenderState,
+    ) -> Result<(), ArbiterError> {
+        let s = self
+            .sessions
+            .get_mut(session_id)
+            .ok_or_else(|| ArbiterError::NotFound {
+                session_id: session_id.to_string(),
+            })?;
         s.render = render;
         Ok(())
     }
 
     pub fn set_lease(&mut self, session_id: &str, lease: LeaseState) -> Result<(), ArbiterError> {
-        let s = self.sessions.get_mut(session_id).ok_or_else(|| ArbiterError::NotFound {
-            session_id: session_id.to_string(),
-        })?;
+        let s = self
+            .sessions
+            .get_mut(session_id)
+            .ok_or_else(|| ArbiterError::NotFound {
+                session_id: session_id.to_string(),
+            })?;
         s.lease = lease;
         Ok(())
     }
 
     /// 显式人工接口 `session.evict_cold`（不经控制面自动仲裁）。
     pub fn evict_cold(&mut self, session_id: &str) -> Result<EvictedSessionRecord, ArbiterError> {
-        let s = self.sessions.remove(session_id).ok_or_else(|| ArbiterError::NotFound {
-            session_id: session_id.to_string(),
-        })?;
+        let s = self
+            .sessions
+            .remove(session_id)
+            .ok_or_else(|| ArbiterError::NotFound {
+                session_id: session_id.to_string(),
+            })?;
         self.evicted.push(s.record.clone());
         Ok(s.record)
     }
 
     /// 会话关闭：直接移除，不进入归档。
     pub fn remove(&mut self, session_id: &str) -> Result<(), ArbiterError> {
-        self.sessions.remove(session_id).ok_or_else(|| ArbiterError::NotFound {
-            session_id: session_id.to_string(),
-        })?;
+        self.sessions
+            .remove(session_id)
+            .ok_or_else(|| ArbiterError::NotFound {
+                session_id: session_id.to_string(),
+            })?;
         Ok(())
     }
 
@@ -250,7 +270,12 @@ impl MemoryArbiter {
                 session_id: session_id.to_string(),
             })?;
         let record = self.evicted[idx].clone();
-        self.request_new_session(record, RenderState::AttachedVisible, LeaseState::HumanOwned, bytes)?;
+        self.request_new_session(
+            record,
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            bytes,
+        )?;
         self.evicted.remove(idx);
         Ok(())
     }
@@ -278,21 +303,46 @@ mod tests {
     #[test]
     fn lease_aware_lru_eviction_and_backpressure() {
         let mut arb = MemoryArbiter::new(1000);
-        arb.register(record("s1"), RenderState::AttachedVisible, LeaseState::HumanOwned, 300).unwrap();
-        arb.register(record("s2"), RenderState::DetachedSemantic, LeaseState::Unowned, 300).unwrap();
-        arb.register(record("s3"), RenderState::FrozenSuspended, LeaseState::Unowned, 300).unwrap();
+        arb.register(
+            record("s1"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            300,
+        )
+        .unwrap();
+        arb.register(
+            record("s2"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            300,
+        )
+        .unwrap();
+        arb.register(
+            record("s3"),
+            RenderState::FrozenSuspended,
+            LeaseState::Unowned,
+            300,
+        )
+        .unwrap();
         arb.register(
             record("s4"),
             RenderState::DetachedSemantic,
-            LeaseState::AgentOwned { agent_id: "a7".into() },
+            LeaseState::AgentOwned {
+                agent_id: "a7".into(),
+            },
             100,
         )
         .unwrap();
         assert_eq!(arb.in_use(), 1000);
 
         // 新会话 200B：按 LRU 驱逐 s2，s1/s4 不可驱逐
-        arb.request_new_session(record("s5"), RenderState::AttachedVisible, LeaseState::HumanOwned, 200)
-            .unwrap();
+        arb.request_new_session(
+            record("s5"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            200,
+        )
+        .unwrap();
         assert_eq!(arb.evicted().len(), 1);
         assert_eq!(arb.evicted()[0].session_id, "s2");
         assert!(arb.get("s2").is_none());
@@ -301,7 +351,12 @@ mod tests {
 
         // 新会话 500B：仅剩 s3 可驱逐（300B），仍不足 → 背压错误且不提交驱逐
         let err = arb
-            .request_new_session(record("s6"), RenderState::AttachedVisible, LeaseState::HumanOwned, 500)
+            .request_new_session(
+                record("s6"),
+                RenderState::AttachedVisible,
+                LeaseState::HumanOwned,
+                500,
+            )
             .unwrap_err();
         assert_eq!(
             err,
@@ -315,7 +370,13 @@ mod tests {
         assert!(arb.get("s3").is_some());
 
         // Handoff-Suspended 即使 Unowned 也不可驱逐
-        arb.set_lease("s3", LeaseState::HandoffSuspended { reason: "2fa".into() }).unwrap();
+        arb.set_lease(
+            "s3",
+            LeaseState::HandoffSuspended {
+                reason: "2fa".into(),
+            },
+        )
+        .unwrap();
         assert!(!MemoryArbiter::is_evictable(arb.get("s3").unwrap()));
 
         // 显式人工接口 session.evict_cold
@@ -332,11 +393,28 @@ mod tests {
     #[test]
     fn restore_rehydrates_from_evicted_record() {
         let mut arb = MemoryArbiter::new(1000);
-        arb.register(record("s1"), RenderState::DetachedSemantic, LeaseState::Unowned, 400).unwrap();
-        arb.register(record("s2"), RenderState::AttachedVisible, LeaseState::HumanOwned, 400).unwrap();
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            400,
+        )
+        .unwrap();
+        arb.register(
+            record("s2"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            400,
+        )
+        .unwrap();
         // 新会话 400B：驱逐 s1 后刚好放下
-        arb.request_new_session(record("s3"), RenderState::AttachedVisible, LeaseState::HumanOwned, 400)
-            .unwrap();
+        arb.request_new_session(
+            record("s3"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            400,
+        )
+        .unwrap();
         assert_eq!(arb.evicted()[0].session_id, "s1");
         // 恢复 s1：预算已满且 s3/s2 不可驱逐 → 背压
         let err = arb.restore("s1", 400).unwrap_err();

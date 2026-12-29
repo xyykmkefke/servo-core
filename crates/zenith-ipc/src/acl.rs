@@ -50,7 +50,10 @@ pub struct RpcRequest {
 
 impl RpcRequest {
     pub fn param_str(&self, key: &str) -> Option<String> {
-        self.params.get(key).and_then(Value::as_str).map(str::to_string)
+        self.params
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::to_string)
     }
 
     pub fn param_u64(&self, key: &str) -> Option<u64> {
@@ -171,7 +174,9 @@ impl ControlPlane {
                     if !whitelist_sessions.contains(&sid) {
                         return Err(AclError::SessionNotWhitelisted { session_id: sid });
                     }
-                    if m == "session.create" && req.param_str("agent_id").as_deref() != Some(agent_id.as_str()) {
+                    if m == "session.create"
+                        && req.param_str("agent_id").as_deref() != Some(agent_id.as_str())
+                    {
                         return Err(AclError::Forbidden {
                             method: m.into(),
                             reason: "agent_id mismatch".into(),
@@ -200,9 +205,15 @@ impl ControlPlane {
             return Ok(None);
         }
 
-        let sid = req.param_str("session_id").ok_or(AclError::WriteTripletRequired)?;
-        let epoch = req.param_u64("lease_epoch").ok_or(AclError::WriteTripletRequired)?;
-        let rid = req.param_str("request_id").ok_or(AclError::WriteTripletRequired)?;
+        let sid = req
+            .param_str("session_id")
+            .ok_or(AclError::WriteTripletRequired)?;
+        let epoch = req
+            .param_u64("lease_epoch")
+            .ok_or(AclError::WriteTripletRequired)?;
+        let rid = req
+            .param_str("request_id")
+            .ok_or(AclError::WriteTripletRequired)?;
         if sid.is_empty() || rid.is_empty() {
             return Err(AclError::WriteTripletRequired);
         }

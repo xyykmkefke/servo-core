@@ -113,7 +113,7 @@ impl WorkerPool {
             None => {
                 let epoch = self.epoch;
                 self.spawn_worker(epoch)?
-            },
+            }
         };
         let out = (worker.id, worker.epoch);
         self.active.push(worker);
@@ -121,12 +121,22 @@ impl WorkerPool {
     }
 
     /// 通过指定 Worker 的 epoch 写入一条 Spool 事件，返回 `event_seq`。
-    pub fn emit(&mut self, worker_id: u64, kind: &str, body: Map<String, Value>) -> io::Result<u64> {
+    pub fn emit(
+        &mut self,
+        worker_id: u64,
+        kind: &str,
+        body: Map<String, Value>,
+    ) -> io::Result<u64> {
         let w = self
             .active
             .iter_mut()
             .find(|w| w.id == worker_id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("worker {worker_id} not active")))?;
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("worker {worker_id} not active"),
+                )
+            })?;
         w.writer.append(kind, body)?;
         w.last_seq = w.writer.next_seq() - 1;
         Ok(w.last_seq)
@@ -139,7 +149,12 @@ impl WorkerPool {
             .active
             .iter()
             .position(|w| w.id == worker_id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("worker {worker_id} not active")))?;
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("worker {worker_id} not active"),
+                )
+            })?;
         let mut old = self.active.remove(idx);
         let _ = old.child.kill();
         let _ = old.child.wait();
@@ -156,7 +171,7 @@ impl WorkerPool {
                 w.last_seq = 0;
                 w.writer = SpoolWriter::new(&self.spool_root, &self.stream_id, new_epoch)?;
                 w
-            },
+            }
             None => self.spawn_worker(new_epoch)?,
         };
         let out = (worker.id, worker.epoch);

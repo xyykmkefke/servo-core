@@ -15,12 +15,12 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
-use zenith_pool::WorkerPool;
-use zenith_shm::{FrameValidator, SharedSlots, Slot};
 use zenith_ipc::{
     filter_page, mask_secrets, CapabilityToken, ControlPlane, DesensitizePolicy, DomField,
     RpcRequest, SessionPolicy, SpoolWriter, TokenRegistry, WriteTriplet,
 };
+use zenith_pool::WorkerPool;
+use zenith_shm::{FrameValidator, SharedSlots, Slot};
 
 mod servo_bridge;
 pub use servo_bridge::ServoBridge;
@@ -161,7 +161,12 @@ impl Adapter {
         self.servo_bridge.is_some()
     }
 
-    pub fn with_spool(mut self, root: impl Into<PathBuf>, stream_id: &str, epoch: u64) -> std::io::Result<Self> {
+    pub fn with_spool(
+        mut self,
+        root: impl Into<PathBuf>,
+        stream_id: &str,
+        epoch: u64,
+    ) -> std::io::Result<Self> {
         let root = root.into();
         self.spool = Some(SpoolWriter::new(&root, stream_id, epoch)?);
         self.spool_root = Some(root);
@@ -198,7 +203,14 @@ impl Adapter {
         self.inject_violation = true;
     }
 
-    fn record_audit(&mut self, actor: &str, method: &str, session_id: &str, outcome: &str, detail: &str) {
+    fn record_audit(
+        &mut self,
+        actor: &str,
+        method: &str,
+        session_id: &str,
+        outcome: &str,
+        detail: &str,
+    ) {
         self.audit.push(AuditEntry {
             actor: actor.to_string(),
             method: method.to_string(),
@@ -225,7 +237,9 @@ impl Adapter {
             }
         }
         let resp = match serde_json::from_str::<RpcRequest>(line) {
-            Err(e) => json!({"jsonrpc":"2.0","id":null,"error":{"code":ERR_PARSE,"message":e.to_string()}}),
+            Err(e) => {
+                json!({"jsonrpc":"2.0","id":null,"error":{"code":ERR_PARSE,"message":e.to_string()}})
+            }
             Ok(req) => self.handle(req),
         };
         serde_json::to_string(&resp).expect("serialize response")
@@ -244,10 +258,10 @@ impl Adapter {
                         "serverInfo": {"name": "browserd-mcp", "version": env!("CARGO_PKG_VERSION")},
                     }),
                 );
-            },
+            }
             "tools/list" => return ok(id, json!({"tools": mcp_tools()})),
             "tools/call" => return self.handle_tools_call(id, &req),
-            _ => {},
+            _ => {}
         }
         let token_str = req
             .params
@@ -256,7 +270,13 @@ impl Adapter {
             .unwrap_or("");
         let Some(cap) = self.tokens.resolve(token_str).cloned() else {
             let sid = req.param_str("session_id").unwrap_or_default();
-            self.record_audit("unknown", &req.method, &sid, "denied", "missing or invalid capability token");
+            self.record_audit(
+                "unknown",
+                &req.method,
+                &sid,
+                "denied",
+                "missing or invalid capability token",
+            );
             return error(id, ERR_TOKEN, "missing or invalid capability token");
         };
         let actor = actor_of(&cap);
@@ -266,7 +286,7 @@ impl Adapter {
             Err(e) => {
                 self.record_audit(&actor, &req.method, &sid, "denied", &format!("{e:?}"));
                 error(id, ERR_FORBIDDEN, format!("{e:?}"))
-            },
+            }
             Ok(Some(_)) => {
                 // 幂等重放：返回首次执行结果
                 let result = triplet
@@ -274,7 +294,7 @@ impl Adapter {
                     .unwrap_or(Value::Null);
                 self.record_audit(&actor, &req.method, &sid, "ok", "idempotent replay");
                 ok(id, result)
-            },
+            }
             Ok(None) => match self.dispatch(&cap, &actor, &req) {
                 Ok(result) => {
                     if let Some(t) = triplet {
@@ -282,14 +302,14 @@ impl Adapter {
                     }
                     self.record_audit(&actor, &req.method, &sid, "ok", "");
                     ok(id, result)
-                },
+                }
                 Err((code, msg)) => {
                     if let Some(t) = triplet {
                         self.cp.forget(&t);
                     }
                     self.record_audit(&actor, &req.method, &sid, "error", &msg);
                     error(id, code, msg)
-                },
+                }
             },
         }
     }
@@ -303,7 +323,12 @@ impl Adapter {
                 json!({"content": [{"type": "text", "text": format!("invalid tool name: {name}")}], "isError": true}),
             );
         }
-        let mut params = match req.params.get("arguments").cloned().unwrap_or_else(|| json!({})) {
+        let mut params = match req
+            .params
+            .get("arguments")
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+        {
             Value::Object(m) => Value::Object(m),
             _ => json!({}),
         };
@@ -326,7 +351,10 @@ impl Adapter {
                 json!({"content": [{"type": "text", "text": text}], "isError": false}),
             )
         } else {
-            let msg = resp["error"]["message"].as_str().unwrap_or("error").to_string();
+            let msg = resp["error"]["message"]
+                .as_str()
+                .unwrap_or("error")
+                .to_string();
             ok(
                 id,
                 json!({"content": [{"type": "text", "text": msg}], "isError": true}),
@@ -374,7 +402,7 @@ impl Adapter {
                     "cleared_actions": cleared,
                     "rotated_workers": rotated,
                 }))
-            },
+            }
             "handoff.release" => self.handoff_release(req),
             "session.evict_cold" => self.session_evict_cold(req),
             "policy.set_session" => self.policy_set_session(req),
@@ -382,11 +410,11 @@ impl Adapter {
             "presentation.attach" => {
                 self.presentation_attached = true;
                 Ok(json!({"attached": true}))
-            },
+            }
             "presentation.detach" => {
                 self.presentation_attached = false;
                 Ok(json!({"attached": false}))
-            },
+            }
             "audit.tail" => {
                 let limit = req.param_u64("limit").unwrap_or(20) as usize;
                 let start = self.audit.len().saturating_sub(limit);
@@ -400,7 +428,7 @@ impl Adapter {
                     })
                     .collect();
                 Ok(json!({"entries": entries}))
-            },
+            }
             "spool.status" => {
                 let next_seq = self.spool.as_ref().map(|s| s.next_seq());
                 let ack = self
@@ -424,12 +452,16 @@ impl Adapter {
                     })
                 });
                 Ok(json!({"next_seq": next_seq, "ack": ack, "memory": memory, "workers": workers}))
-            },
+            }
             other => Err((ERR_INVALID_PARAMS, format!("unknown method: {other}"))),
         }
     }
 
-    fn session_create(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+    fn session_create(
+        &mut self,
+        cap: &CapabilityToken,
+        req: &RpcRequest,
+    ) -> Result<Value, (i64, String)> {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
@@ -442,13 +474,18 @@ impl Adapter {
                     .params
                     .get("domains")
                     .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 (
                     Owner::Agent(agent_id.clone()),
                     SessionPolicy::agent_restricted(&sid, domains),
                 )
-            },
+            }
             _ => (Owner::Human, SessionPolicy::human_default(&sid)),
         };
         let epoch = self.cp.lease_epoch;
@@ -460,7 +497,11 @@ impl Adapter {
             url: url.clone(),
             title: String::new(),
             policy: policy.clone(),
-            history: if url.is_empty() { Vec::new() } else { vec![url] },
+            history: if url.is_empty() {
+                Vec::new()
+            } else {
+                vec![url]
+            },
             semantic_nodes: Vec::new(),
             handoff_suspended: None,
             evicted: false,
@@ -480,7 +521,9 @@ impl Adapter {
         };
         let lease = match &owner {
             Owner::Human => LeaseState::HumanOwned,
-            Owner::Agent(a) => LeaseState::AgentOwned { agent_id: a.clone() },
+            Owner::Agent(a) => LeaseState::AgentOwned {
+                agent_id: a.clone(),
+            },
             Owner::Unowned => LeaseState::Unowned,
         };
         let evicted_before = self.arbiter.evicted().len();
@@ -493,7 +536,9 @@ impl Adapter {
                     in_use,
                 } => (
                     ERR_RESOURCE_EXHAUSTED,
-                    format!("ResourceExhausted: requested={requested} budget={budget} in_use={in_use}"),
+                    format!(
+                        "ResourceExhausted: requested={requested} budget={budget} in_use={in_use}"
+                    ),
                 ),
                 other => (ERR_INVALID_PARAMS, format!("{other:?}")),
             })?;
@@ -529,7 +574,9 @@ impl Adapter {
 
     fn session_list(&mut self, cap: &CapabilityToken) -> Result<Value, (i64, String)> {
         let whitelist: Option<&HashSet<String>> = match cap {
-            CapabilityToken::Agent { whitelist_sessions, .. } => Some(whitelist_sessions),
+            CapabilityToken::Agent {
+                whitelist_sessions, ..
+            } => Some(whitelist_sessions),
             _ => None,
         };
         let sessions: Vec<Value> = self
@@ -594,14 +641,21 @@ impl Adapter {
                 return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
             }
             if session.evicted {
-                return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+                return Err((
+                    ERR_HANDOFF,
+                    "session is Cold-Evicted; restore required".to_string(),
+                ));
             }
             if is_agent && matches!(session.owner, Owner::Human) {
-                return Err((ERR_FORBIDDEN, "session is Human-Owned; acquire lease first".to_string()));
+                return Err((
+                    ERR_FORBIDDEN,
+                    "session is Human-Owned; acquire lease first".to_string(),
+                ));
             }
             if is_agent && !session.policy.domain_allowed(&host) {
                 // 出口 PEP：Agent-Owned 会话越出 SessionPolicy 域白名单 → 挂起为 Handoff-Suspended
-                let reason = format!("egress blocked: domain {host} not in SessionPolicy whitelist");
+                let reason =
+                    format!("egress blocked: domain {host} not in SessionPolicy whitelist");
                 session.handoff_suspended = Some(reason.clone());
                 suspended_reason = Some(reason);
             }
@@ -617,9 +671,12 @@ impl Adapter {
         }
         // 真实 Servo 桥（可选）：navigate 由真实 WebView 执行并回填 title/text/url
         if let Some(bridge) = self.servo_bridge.as_mut() {
-            let resp = bridge
-                .navigate(&url)
-                .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge navigate failed: {e}")))?;
+            let resp = bridge.navigate(&url).map_err(|e| {
+                (
+                    ERR_SERVO_BRIDGE,
+                    format!("servo bridge navigate failed: {e}"),
+                )
+            })?;
             if let Some(t) = resp.get("title").and_then(Value::as_str) {
                 if !t.is_empty() {
                     title = t.to_string();
@@ -698,8 +755,12 @@ impl Adapter {
         // 主进程出口脱敏后写入 Spool（若配置了 Spool）
         if let Some(writer) = self.spool.as_mut() {
             let mut dpolicy = DesensitizePolicy::with_defaults();
-            dpolicy.no_archive_domains.extend(policy.no_archive_domains.iter().cloned());
-            dpolicy.metadata_only_domains.extend(policy.metadata_only_domains.iter().cloned());
+            dpolicy
+                .no_archive_domains
+                .extend(policy.no_archive_domains.iter().cloned());
+            dpolicy
+                .metadata_only_domains
+                .extend(policy.metadata_only_domains.iter().cloned());
             let node_id = format!("n-mcp-{:06}", self.node_counter);
             let dom_fields: Vec<DomField> = Vec::new();
             let disp = filter_page(
@@ -731,7 +792,11 @@ impl Adapter {
         Ok(result)
     }
 
-    fn step_action(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+    fn step_action(
+        &mut self,
+        cap: &CapabilityToken,
+        req: &RpcRequest,
+    ) -> Result<Value, (i64, String)> {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
@@ -747,10 +812,16 @@ impl Adapter {
             return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
         }
         if session.evicted {
-            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+            return Err((
+                ERR_HANDOFF,
+                "session is Cold-Evicted; restore required".to_string(),
+            ));
         }
         if is_agent && matches!(session.owner, Owner::Human) {
-            return Err((ERR_FORBIDDEN, "session is Human-Owned; acquire lease first".to_string()));
+            return Err((
+                ERR_FORBIDDEN,
+                "session is Human-Owned; acquire lease first".to_string(),
+            ));
         }
         let target = req.param_str("target");
         let text = req.param_str("text");
@@ -794,9 +865,12 @@ impl Adapter {
                 }));
             }
             if matches!(action.as_str(), "back" | "forward" | "reload") {
-                let resp = bridge
-                    .history(&action, 1)
-                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge history failed: {e}")))?;
+                let resp = bridge.history(&action, 1).map_err(|e| {
+                    (
+                        ERR_SERVO_BRIDGE,
+                        format!("servo bridge history failed: {e}"),
+                    )
+                })?;
                 return Ok(json!({
                     "ok": true,
                     "action": action,
@@ -842,9 +916,9 @@ impl Adapter {
                         "(() => {{ const el = document.querySelector({}); if (!el) return 'not-found'; el.focus(); return 'focused'; }})()",
                         serde_json::to_string(sel).unwrap_or_else(|_| "\"\"".to_string())
                     );
-                    bridge
-                        .evaluate(&js)
-                        .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge focus failed: {e}")))?;
+                    bridge.evaluate(&js).map_err(|e| {
+                        (ERR_SERVO_BRIDGE, format!("servo bridge focus failed: {e}"))
+                    })?;
                 }
                 let resp = bridge
                     .type_text(text.as_deref().unwrap_or(""))
@@ -886,10 +960,18 @@ impl Adapter {
                     "options": resp.get("options").cloned().unwrap_or(Value::Null),
                 }));
             }
-            let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
-            let resp = bridge
-                .evaluate(&js)
-                .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge step_action failed: {e}")))?;
+            let js = action_script(
+                &action,
+                target.as_deref(),
+                text.as_deref(),
+                script.as_deref(),
+            );
+            let resp = bridge.evaluate(&js).map_err(|e| {
+                (
+                    ERR_SERVO_BRIDGE,
+                    format!("servo bridge step_action failed: {e}"),
+                )
+            })?;
             let result = resp.get("result").cloned().unwrap_or(Value::Null);
             return Ok(json!({
                 "ok": true,
@@ -908,7 +990,10 @@ impl Adapter {
         // 真实 Servo 桥（可选）：从真实 WebView 无障碍树取语义树并回填会话
         if let Some(bridge) = self.servo_bridge.as_mut() {
             let resp = bridge.semantic_tree().map_err(|e| {
-                (ERR_SERVO_BRIDGE, format!("servo bridge semantic.get_tree failed: {e}"))
+                (
+                    ERR_SERVO_BRIDGE,
+                    format!("servo bridge semantic.get_tree failed: {e}"),
+                )
             })?;
             let url = {
                 let session = self
@@ -953,7 +1038,11 @@ impl Adapter {
                 .sessions
                 .get(&sid)
                 .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
-            (session.url.clone(), session.title.clone(), session.semantic_nodes.clone())
+            (
+                session.url.clone(),
+                session.title.clone(),
+                session.semantic_nodes.clone(),
+            )
         };
         // 契约三：语义树帧经双缓冲 SHM 槽 + 主进程侧校验（长度/CRC/schema）
         let payload = serde_json::to_vec(&json!({
@@ -972,7 +1061,7 @@ impl Adapter {
                 let value: Value = serde_json::from_slice(&frame)
                     .map_err(|e| (ERR_INVALID_PARAMS, format!("decode frame failed: {e}")))?;
                 Ok(value)
-            },
+            }
             Err(e) => {
                 self.shm_violations += 1;
                 let kill = self.frame_validator.take_kill_signal();
@@ -988,7 +1077,7 @@ impl Adapter {
                     }
                 }
                 Err((ERR_SHM_FRAME, format!("semantic frame dropped: {e:?}")))
-            },
+            }
         }
     }
 
@@ -1004,14 +1093,20 @@ impl Adapter {
             return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
         }
         if session.evicted {
-            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+            return Err((
+                ERR_HANDOFF,
+                "session is Cold-Evicted; restore required".to_string(),
+            ));
         }
         let Some(bridge) = self.servo_bridge.as_mut() else {
             return Err((ERR_SERVO_BRIDGE, "servo bridge not configured".to_string()));
         };
-        let resp = bridge
-            .screenshot()
-            .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge screenshot failed: {e}")))?;
+        let resp = bridge.screenshot().map_err(|e| {
+            (
+                ERR_SERVO_BRIDGE,
+                format!("servo bridge screenshot failed: {e}"),
+            )
+        })?;
         Ok(json!({
             "session_id": sid,
             "width": resp.get("width").cloned().unwrap_or(Value::Null),
@@ -1023,7 +1118,11 @@ impl Adapter {
         }))
     }
 
-    fn lease_acquire(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
+    fn lease_acquire(
+        &mut self,
+        cap: &CapabilityToken,
+        req: &RpcRequest,
+    ) -> Result<Value, (i64, String)> {
         let sid = req
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
@@ -1037,15 +1136,23 @@ impl Adapter {
             .get_mut(&sid)
             .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
         if matches!(cap, CapabilityToken::Agent { .. }) && !session.policy.allow_agent_owned_lease {
-            return Err((ERR_FORBIDDEN, "SessionPolicy denies Agent-Owned lease".to_string()));
+            return Err((
+                ERR_FORBIDDEN,
+                "SessionPolicy denies Agent-Owned lease".to_string(),
+            ));
         }
         if session.evicted {
-            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+            return Err((
+                ERR_HANDOFF,
+                "session is Cold-Evicted; restore required".to_string(),
+            ));
         }
         session.owner = owner.clone();
         session.lease_epoch = epoch;
         let lease = match &owner {
-            Owner::Agent(a) => LeaseState::AgentOwned { agent_id: a.clone() },
+            Owner::Agent(a) => LeaseState::AgentOwned {
+                agent_id: a.clone(),
+            },
             _ => LeaseState::HumanOwned,
         };
         let render = if matches!(owner, Owner::Human) {
@@ -1074,7 +1181,9 @@ impl Adapter {
         let _ = self.arbiter.set_lease(&sid, LeaseState::HumanOwned);
         let _ = self.arbiter.set_render(&sid, RenderState::AttachedVisible);
         let _ = self.arbiter.touch(&sid);
-        Ok(json!({"released": true, "session_id": sid, "was_suspended": was_suspended, "owner": "human"}))
+        Ok(
+            json!({"released": true, "session_id": sid, "was_suspended": was_suspended, "owner": "human"}),
+        )
     }
 
     fn session_evict_cold(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
@@ -1088,7 +1197,7 @@ impl Adapter {
             Ok(r) => r,
             Err(ArbiterError::NotFound { .. }) => {
                 return Err((ERR_NOT_FOUND, format!("session not found: {sid}")));
-            },
+            }
             Err(e) => return Err((ERR_INVALID_PARAMS, format!("{e:?}"))),
         };
         let mut worker_id = None;
@@ -1114,22 +1223,54 @@ impl Adapter {
             .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
         let p = &mut session.policy;
         if let Some(arr) = req.params.get("domain_whitelist").and_then(Value::as_array) {
-            p.domain_whitelist = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+            p.domain_whitelist = arr
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
         }
-        if let Some(v) = req.params.get("allow_agent_owned_lease").and_then(Value::as_bool) {
+        if let Some(v) = req
+            .params
+            .get("allow_agent_owned_lease")
+            .and_then(Value::as_bool)
+        {
             p.allow_agent_owned_lease = v;
         }
-        if let Some(v) = req.params.get("trusted_input_enabled").and_then(Value::as_bool) {
+        if let Some(v) = req
+            .params
+            .get("trusted_input_enabled")
+            .and_then(Value::as_bool)
+        {
             p.trusted_input_enabled = v;
         }
-        if let Some(v) = req.params.get("interrupt_watchdog_enabled").and_then(Value::as_bool) {
+        if let Some(v) = req
+            .params
+            .get("interrupt_watchdog_enabled")
+            .and_then(Value::as_bool)
+        {
             p.interrupt_watchdog_enabled = v;
         }
-        if let Some(arr) = req.params.get("no_archive_domains").and_then(Value::as_array) {
-            p.no_archive_domains = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        if let Some(arr) = req
+            .params
+            .get("no_archive_domains")
+            .and_then(Value::as_array)
+        {
+            p.no_archive_domains = arr
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
         }
-        if let Some(arr) = req.params.get("metadata_only_domains").and_then(Value::as_array) {
-            p.metadata_only_domains = arr.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        if let Some(arr) = req
+            .params
+            .get("metadata_only_domains")
+            .and_then(Value::as_array)
+        {
+            p.metadata_only_domains = arr
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
         }
         let out = policy_json(p);
         Ok(json!({"ok": true, "session_id": sid, "policy": out}))
@@ -1155,31 +1296,46 @@ impl Adapter {
         match field.as_str() {
             "allow_agent_owned_lease" => {
                 p.allow_agent_owned_lease = value.as_bool().unwrap_or(false);
-            },
+            }
             "trusted_input_enabled" => {
                 p.trusted_input_enabled = value.as_bool().unwrap_or(false);
-            },
+            }
             "interrupt_watchdog_enabled" => {
                 p.interrupt_watchdog_enabled = value.as_bool().unwrap_or(false);
-            },
+            }
             "domain_whitelist" => {
                 p.domain_whitelist = value
                     .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default();
-            },
+            }
             "no_archive_domains" => {
                 p.no_archive_domains = value
                     .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default();
-            },
+            }
             "metadata_only_domains" => {
                 p.metadata_only_domains = value
                     .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default();
-            },
+            }
             other => return Err((ERR_INVALID_PARAMS, format!("unknown policy field: {other}"))),
         }
         Ok(json!({"ok": true, "session_id": sid, "field": field, "value": value}))
@@ -1189,14 +1345,25 @@ impl Adapter {
 /// 解析 `"x,y"` 坐标字符串（用于 `hover` / `click_at` / `wheel` 动作）。
 fn parse_coords(s: &str) -> (f64, f64) {
     let mut parts = s.split(',');
-    let x = parts.next().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
-    let y = parts.next().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+    let x = parts
+        .next()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .unwrap_or(0.0);
+    let y = parts
+        .next()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .unwrap_or(0.0);
     (x, y)
 }
 
 /// MCP `tools/list` 暴露的控制面工具（与 ACL 方法域一一对应）。
 /// 把控制面 step_action 翻译为在真实 WebView 中执行的 JS。
-fn action_script(action: &str, target: Option<&str>, text: Option<&str>, script: Option<&str>) -> String {
+fn action_script(
+    action: &str,
+    target: Option<&str>,
+    text: Option<&str>,
+    script: Option<&str>,
+) -> String {
     if let Some(s) = script {
         return s.to_string();
     }
@@ -1347,7 +1514,12 @@ fn error(id: Value, code: i64, message: impl Into<String>) -> Value {
 }
 
 /// 默认令牌注册表（测试与 `main` 共用）：Human 令牌 + 一个 Agent 令牌（白名单会话）。
-pub fn default_registry(agent_token: &str, human_token: &str, agent_id: &str, whitelist: &[String]) -> TokenRegistry {
+pub fn default_registry(
+    agent_token: &str,
+    human_token: &str,
+    agent_id: &str,
+    whitelist: &[String],
+) -> TokenRegistry {
     let mut reg = TokenRegistry::new();
     reg.issue(human_token, CapabilityToken::Human);
     reg.issue(

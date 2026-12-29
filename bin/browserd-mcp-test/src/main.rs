@@ -32,23 +32,37 @@ fn main() {
             continue;
         }
         let (id, response) = match serde_json::from_str::<RpcRequest>(&line) {
-            Err(e) => (Value::Null, json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":e.to_string()}})),
+            Err(e) => (
+                Value::Null,
+                json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":e.to_string()}}),
+            ),
             Ok(req) => {
                 let id = req.id.clone();
-                let token_str = req.params.get("_capability_token")
-                    .and_then(Value::as_str).unwrap_or("");
+                let token_str = req
+                    .params
+                    .get("_capability_token")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
                 let cap = reg.resolve(token_str);
                 let resp = match cap {
-                    None => json!({"jsonrpc":"2.0","id":id,"error":{"code":-32001,"message":"missing or invalid capability token"}}),
+                    None => {
+                        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32001,"message":"missing or invalid capability token"}})
+                    }
                     Some(c) => match cp.authorize_and_record(c, &req) {
                         Err(e) => {
                             json!({"jsonrpc":"2.0","id":id,"error":{"code":-32003,"message":format!("{e:?}")}})
                         }
                         Ok(_) => {
                             let result = match req.method.as_str() {
-                                "session.create" => json!({"session_id": req.param_str("session_id"), "lease_epoch": cp.lease_epoch}),
-                                "navigate" => json!({"navigated": true, "lease_epoch": cp.lease_epoch}),
-                                "semantic.get_tree" => json!({"method":"semantic.get_tree","nodes":[{"node_id":"#10","role":"RootWebArea"}]}),
+                                "session.create" => {
+                                    json!({"session_id": req.param_str("session_id"), "lease_epoch": cp.lease_epoch})
+                                }
+                                "navigate" => {
+                                    json!({"navigated": true, "lease_epoch": cp.lease_epoch})
+                                }
+                                "semantic.get_tree" => {
+                                    json!({"method":"semantic.get_tree","nodes":[{"node_id":"#10","role":"RootWebArea"}]})
+                                }
                                 _ => json!({"ok": true}),
                             };
                             json!({"jsonrpc":"2.0","id":id,"result":result})

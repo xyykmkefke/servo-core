@@ -334,7 +334,11 @@ impl SharedSlots {
     }
 
     /// 主进程侧：拷贝到私有堆并校验长度上限 / CRC32 / `schema_hash`。
-    pub fn read_verified(&mut self, slot: Slot, expected_schema: u64) -> Result<Vec<u8>, FrameError> {
+    pub fn read_verified(
+        &mut self,
+        slot: Slot,
+        expected_schema: u64,
+    ) -> Result<Vec<u8>, FrameError> {
         let i = slot.idx();
         let Some(ready) = self.ready[i].clone() else {
             return Err(FrameError::SlotNotReady(slot));
@@ -390,9 +394,11 @@ impl SharedSlots {
         expected_schema: u64,
     ) -> Result<SemanticFrame, FrameError> {
         let bytes = self.read_verified(slot, expected_schema)?;
-        let archived = rkyv::access::<ArchivedSemanticFrame, rkyv::rancor::Error>(&bytes)
-            .map_err(|e| FrameError::ArchiveInvalid {
-                reason: format!("archive validation failed: {e}"),
+        let archived =
+            rkyv::access::<ArchivedSemanticFrame, rkyv::rancor::Error>(&bytes).map_err(|e| {
+                FrameError::ArchiveInvalid {
+                    reason: format!("archive validation failed: {e}"),
+                }
             })?;
         rkyv::deserialize::<SemanticFrame, rkyv::rancor::Error>(archived).map_err(|e| {
             FrameError::ArchiveInvalid {
@@ -527,7 +533,10 @@ mod tests {
         assert!(v.events().is_empty());
         assert!(!v.take_kill_signal());
         // 未就绪的 slot
-        assert_eq!(v.accept(&mut slots, Slot::B), Err(FrameError::SlotNotReady(Slot::B)));
+        assert_eq!(
+            v.accept(&mut slots, Slot::B),
+            Err(FrameError::SlotNotReady(Slot::B))
+        );
     }
 
     #[test]
@@ -540,7 +549,10 @@ mod tests {
         let err = v.accept(&mut slots, Slot::A).unwrap_err();
         assert!(matches!(err, FrameError::CrcMismatch { .. }), "{err:?}");
         assert_eq!(v.consecutive_failures(), 1);
-        assert!(matches!(v.events()[0], SecurityEvent::FrameDropped { slot: Slot::A, .. }));
+        assert!(matches!(
+            v.events()[0],
+            SecurityEvent::FrameDropped { slot: Slot::A, .. }
+        ));
         assert!(slots.can_write(Slot::A), "slot must be released after drop");
         assert!(!v.take_kill_signal());
     }
@@ -584,17 +596,22 @@ mod tests {
         }
         assert!(v.take_kill_signal());
         assert!(!v.take_kill_signal(), "signal is consumed once");
-        assert!(v
-            .events()
-            .iter()
-            .any(|e| matches!(e, SecurityEvent::WorkerKilled { consecutive_failures: 3 })));
+        assert!(v.events().iter().any(|e| matches!(
+            e,
+            SecurityEvent::WorkerKilled {
+                consecutive_failures: 3
+            }
+        )));
     }
 
     #[test]
     fn double_buffer_slot_busy_until_release() {
         let mut slots = SharedSlots::new();
         slots.write_slot(Slot::A, b"a", SCHEMA).unwrap();
-        assert_eq!(slots.write_slot(Slot::A, b"a2", SCHEMA), Err(FrameError::SlotBusy(Slot::A)));
+        assert_eq!(
+            slots.write_slot(Slot::A, b"a2", SCHEMA),
+            Err(FrameError::SlotBusy(Slot::A))
+        );
         // 另一个 slot 仍可写（双缓冲）
         slots.write_slot(Slot::B, b"b", SCHEMA).unwrap();
         slots.release(Slot::A);
@@ -617,7 +634,9 @@ mod tests {
         assert_eq!(v.consecutive_failures(), 0);
 
         // CRC 通过但归档结构损坏 → ArchiveInvalid，不 panic
-        slots.write_slot(Slot::B, b"not-an-rkyv-archive", SCHEMA).unwrap();
+        slots
+            .write_slot(Slot::B, b"not-an-rkyv-archive", SCHEMA)
+            .unwrap();
         let err = v.accept_frame(&mut slots, Slot::B).unwrap_err();
         assert!(matches!(err, FrameError::ArchiveInvalid { .. }), "{err:?}");
         assert_eq!(v.consecutive_failures(), 1);
@@ -638,7 +657,10 @@ mod tests {
     #[test]
     fn memfd_backing_uses_real_double_mapping() {
         let mut slots = SharedSlots::new();
-        assert!(slots.is_memfd_backed(), "Linux must use real memfd double mapping");
+        assert!(
+            slots.is_memfd_backed(),
+            "Linux must use real memfd double mapping"
+        );
         // 子进程映射写入 → 主进程映射直接可见（同一物理页）
         match &mut slots.data[0] {
             SlotBacking::Memfd(region) => {

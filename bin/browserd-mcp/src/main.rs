@@ -39,7 +39,7 @@ fn main() {
                 Err(e) => {
                     eprintln!("browserd-mcp: spool init failed: {e}");
                     std::process::exit(1);
-                },
+                }
             };
         }
     }
@@ -51,7 +51,7 @@ fn main() {
                 Err(e) => {
                     eprintln!("browserd-mcp: servo bridge spawn failed ({bridge_path}): {e}");
                     std::process::exit(1);
-                },
+                }
             }
         }
     }

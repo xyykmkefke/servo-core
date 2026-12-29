@@ -27,7 +27,9 @@ fn call(adapter: &mut Adapter, id: u64, method: &str, params: Value) -> Value {
 }
 
 fn err_code(resp: &Value) -> i64 {
-    resp["error"]["code"].as_i64().unwrap_or_else(|| panic!("expected error, got {resp}"))
+    resp["error"]["code"]
+        .as_i64()
+        .unwrap_or_else(|| panic!("expected error, got {resp}"))
 }
 
 #[test]
@@ -37,10 +39,20 @@ fn acl_matrix_full_adapter() {
     a.tokens.issue("graph-token", CapabilityToken::Graph);
 
     // Human：全部方法域允许
-    let r = call(&mut a, 1, "presentation.attach", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        1,
+        "presentation.attach",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["attached"], json!(true));
     assert!(a.presentation_attached());
-    let r = call(&mut a, 2, "presentation.detach", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        2,
+        "presentation.detach",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["attached"], json!(false));
     let r = call(
         &mut a,
@@ -63,7 +75,12 @@ fn acl_matrix_full_adapter() {
         json!({"_capability_token": HUMAN, "session_id": "human-s1", "field": "trusted_input_enabled", "value": false}),
     );
     assert_eq!(r["result"]["ok"], json!(true));
-    let r = call(&mut a, 6, "lease.preempt", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        6,
+        "lease.preempt",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["lease_epoch"], json!(2));
     let r = call(
         &mut a,
@@ -72,11 +89,26 @@ fn acl_matrix_full_adapter() {
         json!({"_capability_token": HUMAN, "session_id": "human-s1", "lease_epoch": 2, "request_id": "e1"}),
     );
     assert_eq!(r["result"]["evicted"]["session_id"], json!("human-s1"));
-    let r = call(&mut a, 8, "audit.tail", json!({"_capability_token": HUMAN, "limit": 50}));
+    let r = call(
+        &mut a,
+        8,
+        "audit.tail",
+        json!({"_capability_token": HUMAN, "limit": 50}),
+    );
     assert!(r["result"]["entries"].as_array().unwrap().len() >= 7);
-    let r = call(&mut a, 9, "spool.status", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        9,
+        "spool.status",
+        json!({"_capability_token": HUMAN}),
+    );
     assert!(r["result"]["next_seq"].is_null());
-    let r = call(&mut a, 10, "no.such.method", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        10,
+        "no.such.method",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(err_code(&r), ERR_INVALID_PARAMS);
 
     // Agent：Human 专属方法一律拒绝
@@ -84,7 +116,10 @@ fn acl_matrix_full_adapter() {
         ("presentation.attach", json!({})),
         ("presentation.detach", json!({})),
         ("policy.set_session", json!({"session_id": "agent-a7-s1"})),
-        ("policy.override", json!({"session_id": "agent-a7-s1", "field": "trusted_input_enabled", "value": true})),
+        (
+            "policy.override",
+            json!({"session_id": "agent-a7-s1", "field": "trusted_input_enabled", "value": true}),
+        ),
         ("lease.preempt", json!({})),
         ("handoff.release", json!({"session_id": "agent-a7-s1"})),
         ("session.evict_cold", json!({"session_id": "agent-a7-s1"})),
@@ -97,24 +132,44 @@ fn acl_matrix_full_adapter() {
         let mut p = params;
         p["_capability_token"] = json!(AGENT);
         let r = call(&mut a, 100 + i as u64, method, p);
-        assert_eq!(err_code(&r), ERR_FORBIDDEN, "agent should be denied {method}: {r}");
+        assert_eq!(
+            err_code(&r),
+            ERR_FORBIDDEN,
+            "agent should be denied {method}: {r}"
+        );
     }
 
     // Graph 令牌一律拒绝
-    let r = call(&mut a, 200, "session.list", json!({"_capability_token": "graph-token"}));
+    let r = call(
+        &mut a,
+        200,
+        "session.list",
+        json!({"_capability_token": "graph-token"}),
+    );
     assert_eq!(err_code(&r), ERR_FORBIDDEN);
 
     // 无令牌 / 伪造令牌
     let r = call(&mut a, 201, "session.list", json!({}));
     assert_eq!(err_code(&r), ERR_TOKEN);
-    let r = call(&mut a, 202, "session.list", json!({"_capability_token": "forged"}));
+    let r = call(
+        &mut a,
+        202,
+        "session.list",
+        json!({"_capability_token": "forged"}),
+    );
     assert_eq!(err_code(&r), ERR_TOKEN);
 
     // 审计日志记录 allow / deny
     let audit = a.audit();
-    assert!(audit.iter().any(|e| e.actor == "human" && e.method == "presentation.attach" && e.outcome == "ok"));
-    assert!(audit.iter().any(|e| e.actor == "agent:a7" && e.method == "lease.preempt" && e.outcome == "denied"));
-    assert!(audit.iter().any(|e| e.actor == "unknown" && e.outcome == "denied"));
+    assert!(audit
+        .iter()
+        .any(|e| e.actor == "human" && e.method == "presentation.attach" && e.outcome == "ok"));
+    assert!(audit
+        .iter()
+        .any(|e| e.actor == "agent:a7" && e.method == "lease.preempt" && e.outcome == "denied"));
+    assert!(audit
+        .iter()
+        .any(|e| e.actor == "unknown" && e.outcome == "denied"));
 }
 
 #[test]
@@ -128,7 +183,10 @@ fn agent_egress_pep_handoff_release_and_lease() {
                "domains": ["docs.rs"], "lease_epoch": 1, "request_id": "c1"}),
     );
     assert_eq!(r["result"]["owner"], json!("agent:a7"));
-    assert_eq!(r["result"]["policy"]["domain_whitelist"], json!(["docs.rs"]));
+    assert_eq!(
+        r["result"]["policy"]["domain_whitelist"],
+        json!(["docs.rs"])
+    );
 
     // 白名单域内导航允许
     let r = call(
@@ -216,7 +274,10 @@ fn write_triplet_idempotency_preempt_and_retry() {
                         "domains": ["docs.rs"], "lease_epoch": 1, "request_id": "c1"});
     let r1 = call(&mut a, 1, "session.create", create.clone());
     let r2 = call(&mut a, 2, "session.create", create);
-    assert_eq!(r1["result"], r2["result"], "idempotent replay must return the same result");
+    assert_eq!(
+        r1["result"], r2["result"],
+        "idempotent replay must return the same result"
+    );
     assert_eq!(a.sessions().len(), 1);
     assert!(a.audit().iter().any(|e| e.detail == "idempotent replay"));
 
@@ -248,7 +309,12 @@ fn write_triplet_idempotency_preempt_and_retry() {
     );
     assert_eq!(r["result"]["ok"], json!(true));
     assert_eq!(a.pending_actions().len(), 1);
-    let r = call(&mut a, 6, "lease.preempt", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        6,
+        "lease.preempt",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["lease_epoch"], json!(2));
     assert_eq!(r["result"]["cleared_actions"], json!(1));
     assert!(a.pending_actions().is_empty());
@@ -280,7 +346,12 @@ fn write_triplet_idempotency_preempt_and_retry() {
                "lease_epoch": 2, "request_id": "retry-me"}),
     );
     assert_eq!(err_code(&r), ERR_EGRESS);
-    call(&mut a, 10, "handoff.release", json!({"_capability_token": HUMAN, "session_id": "agent-a7-s1"}));
+    call(
+        &mut a,
+        10,
+        "handoff.release",
+        json!({"_capability_token": HUMAN, "session_id": "agent-a7-s1"}),
+    );
     call(
         &mut a,
         11,
@@ -301,7 +372,11 @@ fn write_triplet_idempotency_preempt_and_retry() {
         json!({"_capability_token": AGENT, "session_id": "agent-a7-s1", "url": "https://evil.example/x",
                "lease_epoch": 2, "request_id": "retry-me"}),
     );
-    assert_eq!(r["result"]["navigated"], json!(true), "retry after failure should succeed: {r}");
+    assert_eq!(
+        r["result"]["navigated"],
+        json!(true),
+        "retry after failure should succeed: {r}"
+    );
 }
 
 #[test]
@@ -339,7 +414,10 @@ fn spool_export_desensitized_and_status() {
     let env1: Value = serde_json::from_str(seg1.lines().next().unwrap()).unwrap();
     assert_eq!(env1["kind"], json!("visit"));
     let body1 = env1["body"].as_object().unwrap();
-    assert_eq!(env1["crc32"].as_str().unwrap(), zenith_ipc::crc32_hex(body1));
+    assert_eq!(
+        env1["crc32"].as_str().unwrap(),
+        zenith_ipc::crc32_hex(body1)
+    );
     let text1 = body1["text"].as_str().unwrap();
     assert!(!text1.contains("hunter2"), "secret leaked: {text1}");
     assert!(text1.contains("[REDACTED]"), "{text1}");
@@ -355,10 +433,18 @@ fn spool_export_desensitized_and_status() {
     let body2 = env2["body"].as_object().unwrap();
     assert!(!body2.contains_key("url"));
     assert!(!body2.contains_key("text"));
-    assert_eq!(env2["crc32"].as_str().unwrap(), zenith_ipc::crc32_hex(body2));
+    assert_eq!(
+        env2["crc32"].as_str().unwrap(),
+        zenith_ipc::crc32_hex(body2)
+    );
 
     // spool.status
-    let r = call(&mut a, 4, "spool.status", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        4,
+        "spool.status",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["next_seq"], json!(3));
     assert!(r["result"]["ack"].is_null());
 
@@ -394,7 +480,9 @@ fn memory_backpressure_and_cold_eviction() {
     assert!(a.arbiter.evicted().is_empty());
 
     // s2 变为后台空闲（Detached-Semantic + Unowned）→ 新会话按 LRU 驱逐 s2
-    a.arbiter.set_render("s2", RenderState::DetachedSemantic).unwrap();
+    a.arbiter
+        .set_render("s2", RenderState::DetachedSemantic)
+        .unwrap();
     a.arbiter.set_lease("s2", LeaseState::Unowned).unwrap();
     let r = call(
         &mut a,
@@ -408,7 +496,12 @@ fn memory_backpressure_and_cold_eviction() {
     assert!(a.sessions()["s2"].evicted);
 
     // spool.status 带内存统计
-    let r = call(&mut a, 5, "spool.status", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        5,
+        "spool.status",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["memory"]["budget"], json!(1000));
     assert_eq!(r["result"]["memory"]["in_use"], json!(700));
     assert_eq!(r["result"]["memory"]["evicted"], json!(1));
@@ -463,7 +556,12 @@ fn semantic_tree_is_desensitized() {
     assert!(!s.contains("SECRET999"), "text secret leaked: {s}");
     assert!(s.contains("[REDACTED]"), "{s}");
     // session.list 的 title 同样脱敏
-    let r = call(&mut a, 4, "session.list", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        4,
+        "session.list",
+        json!({"_capability_token": HUMAN}),
+    );
     let s = r.to_string();
     assert!(!s.contains("hunter2"), "session.list leaked: {s}");
 }
@@ -475,7 +573,8 @@ fn mcp_protocol_compat() {
     assert_eq!(r["result"]["protocolVersion"], json!("2024-11-05"));
     assert_eq!(r["result"]["serverInfo"]["name"], json!("browserd-mcp"));
     // MCP 通知（无 id）不产生响应行
-    let line = a.handle_line(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string());
+    let line = a
+        .handle_line(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string());
     assert!(line.is_empty());
 
     let r = call(&mut a, 2, "tools/list", json!({}));
@@ -526,7 +625,10 @@ fn mcp_protocol_compat() {
                              "lease_epoch": 1, "request_id": "n1"}}),
     );
     assert_eq!(r["result"]["isError"], json!(true));
-    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("egress blocked"));
+    assert!(r["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("egress blocked"));
 
     // 伪造令牌 → isError true
     let r = call(
@@ -545,7 +647,11 @@ fn shm_frame_validation_and_kill_rotate() {
         .parent()
         .unwrap()
         .join(format!("mock-worker{}", std::env::consts::EXE_SUFFIX));
-    assert!(worker.is_file(), "mock-worker not built next to browserd-mcp: {}", worker.display());
+    assert!(
+        worker.is_file(),
+        "mock-worker not built next to browserd-mcp: {}",
+        worker.display()
+    );
     let spool = std::env::temp_dir().join(format!("browserd_mcp_shm_{}", std::process::id()));
     let _ = fs::remove_dir_all(&spool);
     let pool = WorkerPool::new(WorkerSpec::new(&worker), 1, &spool, "mcp-shm", 1).unwrap();
@@ -565,24 +671,44 @@ fn shm_frame_validation_and_kill_rotate() {
         json!({"_capability_token": HUMAN, "session_id": "human-s1", "url": "https://docs.rs/x",
                "title": "T", "text": "正文", "lease_epoch": 1, "request_id": "n1"}),
     );
-    let r = call(&mut a, 3, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    let r = call(
+        &mut a,
+        3,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
     assert_eq!(r["result"]["nodes"].as_array().unwrap().len(), 2);
     assert_eq!(a.shm_violations(), 0);
     let w_before = a.sessions()["human-s1"].worker_id;
 
     // 违约帧：丢帧 + 安全事件，不 panic
     a.inject_shm_violation();
-    let r = call(&mut a, 4, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    let r = call(
+        &mut a,
+        4,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
     assert_eq!(err_code(&r), ERR_SHM_FRAME);
     assert_eq!(a.shm_violations(), 1);
     assert_eq!(a.pool.as_ref().unwrap().rotations(), 0);
 
     // 连续 3 次 → 强杀轮换 Worker
     a.inject_shm_violation();
-    let r = call(&mut a, 5, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    let r = call(
+        &mut a,
+        5,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
     assert_eq!(err_code(&r), ERR_SHM_FRAME);
     a.inject_shm_violation();
-    let r = call(&mut a, 6, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    let r = call(
+        &mut a,
+        6,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
     assert_eq!(err_code(&r), ERR_SHM_FRAME);
     assert_eq!(a.shm_violations(), 3);
     assert_eq!(a.pool.as_ref().unwrap().rotations(), 1);
@@ -590,7 +716,12 @@ fn shm_frame_validation_and_kill_rotate() {
     assert_ne!(a.sessions()["human-s1"].worker_id, w_before);
 
     // 轮换后正常帧恢复
-    let r = call(&mut a, 7, "semantic.get_tree", json!({"_capability_token": HUMAN, "session_id": "human-s1"}));
+    let r = call(
+        &mut a,
+        7,
+        "semantic.get_tree",
+        json!({"_capability_token": HUMAN, "session_id": "human-s1"}),
+    );
     assert_eq!(r["result"]["nodes"].as_array().unwrap().len(), 2);
     let _ = fs::remove_dir_all(&spool);
 }
@@ -602,7 +733,11 @@ fn worker_pool_integration() {
         .parent()
         .unwrap()
         .join(format!("mock-worker{}", std::env::consts::EXE_SUFFIX));
-    assert!(worker.is_file(), "mock-worker not built next to browserd-mcp: {}", worker.display());
+    assert!(
+        worker.is_file(),
+        "mock-worker not built next to browserd-mcp: {}",
+        worker.display()
+    );
     let spool = std::env::temp_dir().join(format!("browserd_mcp_pool_{}", std::process::id()));
     let _ = fs::remove_dir_all(&spool);
     let pool = WorkerPool::new(WorkerSpec::new(&worker), 1, &spool, "mcp-pool", 1).unwrap();
@@ -641,7 +776,12 @@ fn worker_pool_integration() {
     assert_ne!(w1, w2);
 
     // lease.preempt → 轮换 Worker（写 GAP_MARKER、epoch 递增）
-    let r = call(&mut a, 4, "lease.preempt", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        4,
+        "lease.preempt",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["lease_epoch"], json!(2));
     let rotated = r["result"]["rotated_workers"].as_array().unwrap();
     assert_eq!(rotated.len(), 1);
@@ -652,7 +792,12 @@ fn worker_pool_integration() {
     assert_eq!(pool.gaps(), &[(1, 1, 1)]);
 
     // spool.status 带 workers 统计
-    let r = call(&mut a, 5, "spool.status", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        5,
+        "spool.status",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["workers"]["active"], json!(1));
     assert_eq!(r["result"]["workers"]["rotations"], json!(1));
     assert_eq!(r["result"]["workers"]["gaps"], json!(1));
@@ -685,10 +830,20 @@ fn session_list_agent_only_sees_whitelisted() {
         json!({"_capability_token": AGENT, "session_id": "agent-a7-s1", "agent_id": "a7",
                "lease_epoch": 1, "request_id": "c2"}),
     );
-    let r = call(&mut a, 3, "session.list", json!({"_capability_token": AGENT}));
+    let r = call(
+        &mut a,
+        3,
+        "session.list",
+        json!({"_capability_token": AGENT}),
+    );
     let list = r["result"]["sessions"].as_array().unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["session_id"], json!("agent-a7-s1"));
-    let r = call(&mut a, 4, "session.list", json!({"_capability_token": HUMAN}));
+    let r = call(
+        &mut a,
+        4,
+        "session.list",
+        json!({"_capability_token": HUMAN}),
+    );
     assert_eq!(r["result"]["sessions"].as_array().unwrap().len(), 2);
 }

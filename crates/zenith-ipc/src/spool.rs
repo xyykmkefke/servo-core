@@ -29,7 +29,11 @@ pub struct SpoolWriter {
 }
 
 impl SpoolWriter {
-    pub fn new(root: impl AsRef<Path>, stream_id: impl Into<String>, producer_epoch: u64) -> io::Result<Self> {
+    pub fn new(
+        root: impl AsRef<Path>,
+        stream_id: impl Into<String>,
+        producer_epoch: u64,
+    ) -> io::Result<Self> {
         let root = root.as_ref().to_path_buf();
         let stream_id = stream_id.into();
         fs::create_dir_all(root.join(&stream_id))?;
@@ -58,7 +62,10 @@ impl SpoolWriter {
         env.insert("body".into(), Value::Object(body));
         let line = serde_json::to_string(&Value::Object(env)).expect("serialize envelope");
 
-        let seg = self.root.join(&self.stream_id).join(format!("{seq:010}.jsonl"));
+        let seg = self
+            .root
+            .join(&self.stream_id)
+            .join(format!("{seq:010}.jsonl"));
         let mut f = OpenOptions::new().create(true).append(true).open(&seg)?;
         f.write_all(line.as_bytes())?;
         f.write_all(b"\n")?;
@@ -112,7 +119,11 @@ impl SpoolWriter {
                 }
                 self.append("redacted", body)
             }
-            SpoolDisposition::MetadataOnly { node_id, url, parent } => {
+            SpoolDisposition::MetadataOnly {
+                node_id,
+                url,
+                parent,
+            } => {
                 body.insert("node_id".into(), Value::String(node_id));
                 body.insert("url".into(), Value::String(url));
                 if let Some(p) = parent {
@@ -129,11 +140,15 @@ impl SpoolWriter {
         let p = root.as_ref().join("ack").join(format!("{stream_id}.ack"));
         let s = fs::read_to_string(p).ok()?;
         let v: Value = serde_json::from_str(s.trim()).ok()?;
-        Some((v.get("producer_epoch")?.as_u64()?, v.get("event_seq")?.as_u64()?))
+        Some((
+            v.get("producer_epoch")?.as_u64()?,
+            v.get("event_seq")?.as_u64()?,
+        ))
     }
 }
 
 /// 为真实 Servo 语义树输出构造 visit 事件体（供 G5 与 emit_spool 对齐）。
+#[allow(clippy::too_many_arguments)]
 pub fn visit_body_from_semantic(
     node_id: &str,
     url: &str,
@@ -149,7 +164,10 @@ pub fn visit_body_from_semantic(
     body.insert("url".into(), Value::String(url.to_string()));
     body.insert("title".into(), Value::String(title.to_string()));
     body.insert("text".into(), Value::String(text.to_string()));
-    body.insert("semantic_hash".into(), Value::String(semantic_hash.to_string()));
+    body.insert(
+        "semantic_hash".into(),
+        Value::String(semantic_hash.to_string()),
+    );
     if let Some(p) = parent {
         body.insert("parent".into(), Value::String(p.to_string()));
         body.insert("edge_type".into(), Value::String("LINK_CLICK".into()));

@@ -34,10 +34,7 @@ impl DesensitizePolicy {
                 .iter()
                 .map(|s| s.to_string())
                 .collect(),
-            metadata_only_domains: ["secret.example"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            metadata_only_domains: ["secret.example"].iter().map(|s| s.to_string()).collect(),
             sensitive_query_params: ["token", "key", "password", "auth", "session", "code"]
                 .iter()
                 .map(|s| s.to_string())
@@ -91,8 +88,14 @@ pub fn canonical_url(raw: &str, sensitive_params: &HashSet<String>) -> String {
 fn host_of(url: &str) -> String {
     let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
     let authority = rest.split('/').next().unwrap_or(rest);
-    authority.split('@').next_back().unwrap_or(authority)
-        .split(':').next().unwrap_or(authority).to_ascii_lowercase()
+    authority
+        .split('@')
+        .next_back()
+        .unwrap_or(authority)
+        .split(':')
+        .next()
+        .unwrap_or(authority)
+        .to_ascii_lowercase()
 }
 
 /// 正则二次脱敏：密码/Token/Bearer/`sk-`/银行卡号。
@@ -129,12 +132,20 @@ pub enum SpoolDisposition {
         lease_epoch: u64,
     },
     /// 命中 `no-archive`：无 URL / 标题 / 正文，仅保留拓扑连通。
-    Redacted { node_id: String, parent: Option<String> },
+    Redacted {
+        node_id: String,
+        parent: Option<String>,
+    },
     /// 命中 `metadata-only`：仅规范化 URL 与拓扑边。
-    MetadataOnly { node_id: String, url: String, parent: Option<String> },
+    MetadataOnly {
+        node_id: String,
+        url: String,
+        parent: Option<String>,
+    },
 }
 
 /// 主进程入口过滤：先按域名级策略分流，再对 DOM 字段与文本做脱敏。
+#[allow(clippy::too_many_arguments)]
 pub fn filter_page(
     policy: &DesensitizePolicy,
     node_id: &str,
