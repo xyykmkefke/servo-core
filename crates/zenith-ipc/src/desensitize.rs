@@ -98,13 +98,29 @@ fn host_of(url: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// 正则二次脱敏：密码/Token/Bearer/`sk-`/银行卡号。
+/// 正则二次脱敏：密码/Token/Bearer/`sk-`/JWT/邮箱/手机号/银行卡号。
 pub fn mask_secrets(s: &str) -> String {
     let patterns = [
-        (r#"(?i)(password\s*[:=]\s*)[^\s,;"']+"#, "$1[REDACTED]"),
-        (r#"(?i)(token\s*[:=]\s*)[^\s,;"']+"#, "$1[REDACTED]"),
+        (
+            r#"(?i)((?:password|passwd|pwd)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;"']+)"#,
+            "$1[REDACTED]",
+        ),
+        (
+            r#"(?i)((?:token|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;"']+)"#,
+            "$1[REDACTED]",
+        ),
         (r"(?i)(bearer\s+)[A-Za-z0-9._\-]+", "$1[REDACTED]"),
+        (r"(?i)(basic\s+)[A-Za-z0-9+/=]{8,}", "$1[REDACTED]"),
         (r"\bsk-[A-Za-z0-9_\-]{8,}", "[REDACTED]"),
+        (
+            r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b",
+            "[REDACTED_JWT]",
+        ),
+        (
+            r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
+            "[REDACTED_EMAIL]",
+        ),
+        (r"\b1[3-9]\d{9}\b", "[REDACTED_PHONE]"),
         (r"\b(?:\d[ -]*?){13,19}\b", "[REDACTED_CARD]"),
     ];
     let mut out = s.to_string();

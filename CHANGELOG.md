@@ -2,6 +2,12 @@
 
 servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（项目一）
 
+## Unreleased
+
+### Security
+
+- `mask_secrets` 扩展：引号包裹的 `password`/`token` 值、`secret` / `api_key` / `apikey` / `access_token` / `refresh_token` / `client_secret`、`Basic` 认证、独立 JWT、邮箱、手机号；`mask_secrets_matrix` 追加 10 组用例（29 passed 不变，断言在既有测试内）。
+
 ## v1.0.0 — 2026-12-29
 
 ### Highlights

@@ -248,6 +248,40 @@ fn mask_secrets_matrix() {
             "4111 1111 1111 1111",
             "[REDACTED_CARD]",
         ),
+        ("password=\"hunter2\"", "hunter2", "password=[REDACTED]"),
+        ("token: 'abc123'", "abc123", "token: [REDACTED]"),
+        ("secret=topsecret42", "topsecret42", "secret=[REDACTED]"),
+        (
+            "api_key=sk-live-12345678",
+            "live-12345678",
+            "api_key=[REDACTED]",
+        ),
+        (
+            "access_token=at123456789",
+            "at123456789",
+            "access_token=[REDACTED]",
+        ),
+        (
+            "Authorization: Basic dXNlcjpwYXNz",
+            "dXNlcjpwYXNz",
+            "Basic [REDACTED]",
+        ),
+        (
+            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdef123456",
+            "eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+            "[REDACTED_JWT]",
+        ),
+        (
+            "mail alice@example.com now",
+            "alice@example.com",
+            "[REDACTED_EMAIL]",
+        ),
+        ("call 13812345678 now", "13812345678", "[REDACTED_PHONE]"),
+        (
+            "see https://x.org/p?token=abc123&keep=1",
+            "abc123",
+            "token=[REDACTED]",
+        ),
     ];
     for (input, secret, expected) in cases {
         let masked = mask_secrets(input);
