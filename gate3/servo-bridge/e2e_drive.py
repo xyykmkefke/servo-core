@@ -125,10 +125,13 @@ with open(stderr_path) as f:
 httpd.shutdown()
 
 print("--- bg-cli ingest ---")
-subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "ingest", os.path.join(ROOT, "spool")], check=False)
-print("--- bg-cli search 语义树 ---")
-subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "语义树"], check=False)
-print("--- bg-cli search hunter2 ---")
-subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "hunter2"], check=False)
-print("--- bg-cli stats ---")
-subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "stats"], check=False)
+if os.path.exists(BG_CLI):
+    subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "ingest", os.path.join(ROOT, "spool")], check=False)
+    print("--- bg-cli search 语义树 ---")
+    subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "语义树"], check=False)
+    print("--- bg-cli search hunter2 ---")
+    subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "search", "hunter2"], check=False)
+    print("--- bg-cli stats ---")
+    subprocess.run([BG_CLI, "--root", os.path.join(ROOT, "graph"), "stats"], check=False)
+else:
+    print(f"bg-cli not found at {BG_CLI}; skipping Spool ingest/search/stats (set BG_CLI_BIN to enable)")
