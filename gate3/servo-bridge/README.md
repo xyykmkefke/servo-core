@@ -107,5 +107,12 @@ python3 form_controls_e2e.py     # 真实逐字符键盘输入 type_keys + 真�
 python3 perf_baseline.py         # navigate / semantic.get_tree 延迟基线（5 站 × 3 次）
 ```
 
-> 真实站点页面（WordPress 等）的 `DOMContentLoaded` 可能被外部脚本拖慢：脚本先轮询 `document.readyState`
-> 到 `complete`（最多 15s）再输入/点击；点击后需 `step_action wait` 让事件循环继续 spin，导航才会提交。
+> 真实站点页面（WordPress 等）加载慢且 `DOMContentLoaded` 处理器可能晚于元素出现：`login_flow.py` / `login_flow_negative.py` /
+> `logout_flow.py` 先轮询到 `document.readyState === 'complete'` 且 `#username`/`#password`/`#submit` 就绪（最多 150s）再输入/点击；
+> 点击后需 `step_action wait` 让事件循环继续 spin，导航才会提交。`request_id` 必须全局唯一——`browserd-mcp` 按 `request_id` 幂等缓存响应，
+> 重复的 `request_id` 会拿到旧响应。
+
+## WPT（真实 `servoshell`）
+
+- 复现脚本：[`../wpt-run.sh`](../wpt-run.sh)（`wpt-run.sh <日志名> <路径...>`，环境变量 `SERVO_DIR`/`SERVOSHELL_BIN`/`PROCESSES`/`TIMEOUT_MULTIPLIER`/`LOG_DIR`）。
+- 结果汇总：[`../wpt-results.md`](../wpt-results.md)；判据、日志与归因见 [`../探针清单.md`](../探针清单.md) B16 与 §4。

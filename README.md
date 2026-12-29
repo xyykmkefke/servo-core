@@ -145,6 +145,11 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 
 见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 参考与致谢
+
+- 架构图（控制面 / SHM / 内容进程 / Spool → 图谱数据流）：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+- 致谢：[Servo](https://servo.org/)（引擎核心，派生补丁见 `NOTICE`）、[Web Platform Tests](https://github.com/web-platform-tests/wpt)（结果见 `gate3/wpt-results.md`）、[AccessKit](https://accesskit.dev/)、[surfman](https://github.com/servo/surfman)、[WebRender](https://github.com/servo/webrender)、[jieba-rs](https://github.com/messense/jieba-rs)。
+
 ## 许可证
 
 [MIT](LICENSE) © 2026 Human-AI Co-Driving Browser；派生自 Servo 的补丁按 MPL-2.0 处理，见 [NOTICE](NOTICE)。
