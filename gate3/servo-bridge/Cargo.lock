@@ -4935,6 +4935,7 @@ dependencies = [
  "image",
  "ipc-channel",
  "keyboard-types",
+ "libc",
  "log",
  "ohos-pasteboard",
  "parking_lot",
@@ -5040,10 +5041,12 @@ dependencies = [
 name = "servo-bridge"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "dpi",
  "euclid",
  "gleam",
  "glow",
+ "png",
  "rustls",
  "serde_json",
  "servo",

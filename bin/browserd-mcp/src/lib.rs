@@ -347,6 +347,7 @@ impl Adapter {
             "navigate" => self.navigate(cap, actor, req),
             "step_action" => self.step_action(cap, req),
             "semantic.get_tree" => self.semantic_get_tree(req),
+            "session.screenshot" => self.session_screenshot(req),
             "lease.acquire" | "lease.renew" => self.lease_acquire(cap, req),
             "lease.preempt" => {
                 // `authorize_and_record` 已递增 lease_epoch；这里清空待执行动作队列并轮换 Worker
@@ -779,6 +780,19 @@ impl Adapter {
                     "result": resp.get("waited_ms").cloned().unwrap_or(Value::Null),
                 }));
             }
+            if matches!(action.as_str(), "key" | "press") {
+                let key_name = target.as_deref().unwrap_or("");
+                let modifiers = text.as_deref().unwrap_or("");
+                let resp = bridge
+                    .key(key_name, modifiers)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge key failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("key").cloned().unwrap_or(Value::Null),
+                }));
+            }
             let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
             let resp = bridge
                 .evaluate(&js)
@@ -888,6 +902,37 @@ impl Adapter {
                 Err((ERR_SHM_FRAME, format!("semantic frame dropped: {e:?}")))
             },
         }
+    }
+
+    fn session_screenshot(&mut self, req: &RpcRequest) -> Result<Value, (i64, String)> {
+        let sid = req
+            .param_str("session_id")
+            .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
+        let session = self
+            .sessions
+            .get(&sid)
+            .ok_or((ERR_NOT_FOUND, format!("session not found: {sid}")))?;
+        if let Some(reason) = &session.handoff_suspended {
+            return Err((ERR_HANDOFF, format!("session Handoff-Suspended: {reason}")));
+        }
+        if session.evicted {
+            return Err((ERR_HANDOFF, "session is Cold-Evicted; restore required".to_string()));
+        }
+        let Some(bridge) = self.servo_bridge.as_mut() else {
+            return Err((ERR_SERVO_BRIDGE, "servo bridge not configured".to_string()));
+        };
+        let resp = bridge
+            .screenshot()
+            .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge screenshot failed: {e}")))?;
+        Ok(json!({
+            "session_id": sid,
+            "width": resp.get("width").cloned().unwrap_or(Value::Null),
+            "height": resp.get("height").cloned().unwrap_or(Value::Null),
+            "bytes": resp.get("bytes").cloned().unwrap_or(Value::Null),
+            "non_blank_pixels": resp.get("non_blank_pixels").cloned().unwrap_or(Value::Null),
+            "total_pixels": resp.get("total_pixels").cloned().unwrap_or(Value::Null),
+            "png_base64": resp.get("png_base64").cloned().unwrap_or(Value::Null),
+        }))
     }
 
     fn lease_acquire(&mut self, cap: &CapabilityToken, req: &RpcRequest) -> Result<Value, (i64, String)> {
@@ -1108,13 +1153,16 @@ fn mcp_tools() -> Vec<Value> {
                    "title": {"type": "string"}, "text": {"type": "string"},
                    "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
                    "required": ["session_id", "url", "lease_epoch", "request_id"]}}),
-        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/evaluate)",
+        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/key/press/evaluate)",
                "inputSchema": {"type": "object", "properties": {
                    "session_id": {"type": "string"}, "action": {"type": "string"},
-                   "target": {"type": "string"}, "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
+                   "target": {"type": "string"}, "text": {"type": "string"},
+                   "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
                    "required": ["session_id", "action", "lease_epoch", "request_id"]}}),
         json!({"name": "semantic.get_tree", "description": "Read the desensitized semantic tree",
                "inputSchema": {"type": "object", "properties": {"session_id": {"type": "string"}}, "required": ["session_id"]}}),
+        json!({"name": "session.screenshot", "description": "Human-only: capture a PNG screenshot of the real WebView",
+               "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
         json!({"name": "lease.acquire", "description": "Acquire an Agent-Owned or Human-Owned lease",
                "inputSchema": {"type": "object", "properties": write_props, "required": ["session_id", "lease_epoch", "request_id"]}}),
         json!({"name": "lease.renew", "description": "Renew the lease",

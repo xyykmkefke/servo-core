@@ -60,3 +60,11 @@ jobs:
           export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
           export E2E_ROOT="$RUNNER_TEMP/e2e-macos-mp"
           python3 gate3/servo-bridge/e2e_drive.py --multiprocess
+
+      - name: run key_screenshot_e2e.py
+        run: |
+          set -e
+          export SERVO_BRIDGE_BIN="$GITHUB_WORKSPACE/gate3/servo-bridge/target/debug/servo-bridge"
+          export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
+          export E2E_ROOT="$RUNNER_TEMP/key-e2e-macos"
+          python3 gate3/servo-bridge/key_screenshot_e2e.py

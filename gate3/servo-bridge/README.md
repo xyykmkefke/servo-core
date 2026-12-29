@@ -14,7 +14,11 @@
 - `step_action`：`browserd-mcp` 把 `click`（`target` 选择器）/ `type`（`target` + `text`）/
   `scroll`（`target` 为 y 像素）/ `evaluate`（`script`）翻译为 JS，经桥的 `evaluate` 在真实 WebView 执行并回填结果；
   `wait`（`text` 为毫秒数）调用桥的 `wait` 方法在请求间隙 spin 事件循环，让点击触发的 `window.location.href`
-  导航或异步任务继续推进；
+  导航或异步任务继续推进；`key`/`press`（`target` 为键名如 `Enter`/`Tab`/`Escape`/`a`，`text` 为可选修饰键如
+  `Control`/`Shift+Tab`）调用桥的 `key` 方法，经 `WebView::notify_input_event(InputEvent::Keyboard(...))`
+  注入真实按下/抬起键盘事件（支持表单回车提交与快捷键）；
+- `session.screenshot`（Human-only）：调用桥的 `screenshot` 方法，经 `WebView::take_screenshot` 回读真实渲染帧，
+  用 `png` 编码并 base64 返回（`width`/`height`/`bytes`/`non_blank_pixels`/`total_pixels`/`png_base64`）；
 - 挑战检测：Agent-Owned 会话 `navigate` 到含挑战标记（`captcha`/`verify you are human`/`人机验证`/`验证码` 等）的页面时，
   `browserd-mcp` 自动把会话挂起为 `Handoff-Suspended`（`-32005`），等待人类 `handoff.release` 接管；不自动求解验证码；
 - `semantic.get_tree`：从 AccessKit `TreeUpdate` 现算无障碍树（`node_id/role/name/value/bounds`），
@@ -34,7 +38,11 @@
   → {"id":3,"ok":true,"result":"Servo Bridge E2E"}
 {"id":4,"method":"wait","ms":4000}
   → {"id":4,"ok":true,"waited_ms":4000}
-{"id":5,"method":"ping"} / {"id":6,"method":"shutdown"}
+{"id":5,"method":"key","key":"Enter","modifiers":"Control"}
+  → {"id":5,"ok":true,"key":"Enter","modifiers":8}
+{"id":6,"method":"screenshot"}
+  → {"id":6,"ok":true,"width":800,"height":600,"bytes":6725,"non_blank_pixels":479481,"total_pixels":480000,"png_base64":"iVBORw0KGgo..."}
+{"id":7,"method":"ping"} / {"id":8,"method":"shutdown"}
 ```
 
 ## 构建（WSL2）
@@ -74,6 +82,7 @@ python3 login_flow_negative.py   # 错误密码 → Your password is invalid!（
 python3 logout_flow.py           # 登录后点击 Log out → 回到登录页
 python3 login_flow_site2.py      # demo.guru99.com 真实 form POST → Successfully Logged in... + Spool 无明文密码
 python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005 Handoff-Suspended → 人类接管手动完成验证
+python3 key_screenshot_e2e.py    # 真实键盘事件（type + Enter 表单提交、Ctrl+a 修饰键）与 session.screenshot PNG 回读
 python3 perf_baseline.py         # navigate / semantic.get_tree 延迟基线（5 站 × 3 次）
 ```
 

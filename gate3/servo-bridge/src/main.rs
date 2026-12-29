@@ -5,7 +5,11 @@
 //! - 每行一个 JSON 请求，每行一个 JSON 响应：
 //!   - `{"id":1,"method":"navigate","url":"..."}` → `{ok, url, title, text, load_status}`
 //!   - `{"id":2,"method":"semantic.get_tree"}` → `{ok, nodes:[{node_id, role, name, value, bounds}], count}`
-//!   - `{"id":3,"method":"ping"}` / `{"id":4,"method":"shutdown"}`
+//!   - `{"id":3,"method":"evaluate","script":"..."}` → `{ok, result}`
+//!   - `{"id":4,"method":"wait","ms":500}` → `{ok, waited_ms}`
+//!   - `{"id":5,"method":"key","key":"Enter","modifiers":"Control"}` → `{ok, key, modifiers}`
+//!   - `{"id":6,"method":"screenshot"}` → `{ok, width, height, bytes, non_blank_pixels, png_base64}`
+//!   - `{"id":7,"method":"ping"}` / `{"id":8,"method":"shutdown"}`
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -14,10 +18,14 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use base64::Engine;
 use dpi::PhysicalSize;
 use euclid::Scale;
 use gleam::gl;
-use servo::{RenderingContext, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
+use servo::{
+    Code, InputEvent, Key, KeyboardEvent, KeyState, Location, Modifiers, NamedKey,
+    RenderingContext, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate,
+};
 use surfman::{
     Connection, ContextAttributeFlags, ContextAttributes, GLApi, GLVersion, SurfaceAccess,
     SurfaceType,
@@ -373,6 +381,193 @@ fn handle_evaluate(
     }
 }
 
+fn parse_modifiers(s: &str) -> Modifiers {
+    let mut m = Modifiers::empty();
+    for part in s.split('+') {
+        match part.trim().to_ascii_lowercase().as_str() {
+            "control" | "ctrl" => m |= Modifiers::CONTROL,
+            "shift" => m |= Modifiers::SHIFT,
+            "alt" | "option" => m |= Modifiers::ALT,
+            "meta" | "cmd" | "command" | "super" => m |= Modifiers::META,
+            _ => {},
+        }
+    }
+    m
+}
+
+fn parse_key(name: &str) -> (Key, Code) {
+    match name {
+        "Enter" | "Return" => (Key::Named(NamedKey::Enter), Code::Enter),
+        "Tab" => (Key::Named(NamedKey::Tab), Code::Tab),
+        "Escape" | "Esc" => (Key::Named(NamedKey::Escape), Code::Escape),
+        "Backspace" => (Key::Named(NamedKey::Backspace), Code::Backspace),
+        "Delete" => (Key::Named(NamedKey::Delete), Code::Delete),
+        "ArrowUp" => (Key::Named(NamedKey::ArrowUp), Code::ArrowUp),
+        "ArrowDown" => (Key::Named(NamedKey::ArrowDown), Code::ArrowDown),
+        "ArrowLeft" => (Key::Named(NamedKey::ArrowLeft), Code::ArrowLeft),
+        "ArrowRight" => (Key::Named(NamedKey::ArrowRight), Code::ArrowRight),
+        "Home" => (Key::Named(NamedKey::Home), Code::Home),
+        "End" => (Key::Named(NamedKey::End), Code::End),
+        "PageUp" => (Key::Named(NamedKey::PageUp), Code::PageUp),
+        "PageDown" => (Key::Named(NamedKey::PageDown), Code::PageDown),
+        "Space" | " " => (Key::Character(" ".to_string()), Code::Space),
+        other => {
+            let ch = other.chars().next().unwrap_or('a').to_ascii_lowercase();
+            let code = match ch {
+                'a' => Code::KeyA,
+                'b' => Code::KeyB,
+                'c' => Code::KeyC,
+                'd' => Code::KeyD,
+                'e' => Code::KeyE,
+                'f' => Code::KeyF,
+                'g' => Code::KeyG,
+                'h' => Code::KeyH,
+                'i' => Code::KeyI,
+                'j' => Code::KeyJ,
+                'k' => Code::KeyK,
+                'l' => Code::KeyL,
+                'm' => Code::KeyM,
+                'n' => Code::KeyN,
+                'o' => Code::KeyO,
+                'p' => Code::KeyP,
+                'q' => Code::KeyQ,
+                'r' => Code::KeyR,
+                's' => Code::KeyS,
+                't' => Code::KeyT,
+                'u' => Code::KeyU,
+                'v' => Code::KeyV,
+                'w' => Code::KeyW,
+                'x' => Code::KeyX,
+                'y' => Code::KeyY,
+                'z' => Code::KeyZ,
+                '0' => Code::Digit0,
+                '1' => Code::Digit1,
+                '2' => Code::Digit2,
+                '3' => Code::Digit3,
+                '4' => Code::Digit4,
+                '5' => Code::Digit5,
+                '6' => Code::Digit6,
+                '7' => Code::Digit7,
+                '8' => Code::Digit8,
+                '9' => Code::Digit9,
+                _ => Code::Unidentified,
+            };
+            (Key::Character(other.to_string()), code)
+        },
+    }
+}
+
+fn handle_key(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let key_name = req.get("key").and_then(|k| k.as_str()).unwrap_or("");
+    if key_name.is_empty() {
+        return serde_json::json!({ "id": id, "ok": false, "error": "key required" });
+    }
+    let mods = parse_modifiers(req.get("modifiers").and_then(|m| m.as_str()).unwrap_or(""));
+    let (key, code) = parse_key(key_name);
+    let down = KeyboardEvent::new_without_event(
+        KeyState::Down,
+        key.clone(),
+        code,
+        Location::Standard,
+        mods,
+        false,
+        false,
+    );
+    webview.notify_input_event(InputEvent::Keyboard(down));
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(120) {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let up = KeyboardEvent::new_without_event(
+        KeyState::Up,
+        key,
+        code,
+        Location::Standard,
+        mods,
+        false,
+        false,
+    );
+    webview.notify_input_event(InputEvent::Keyboard(up));
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(120) {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    serde_json::json!({
+        "id": id,
+        "ok": true,
+        "key": key_name,
+        "modifiers": mods.bits(),
+    })
+}
+
+fn handle_screenshot(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let slot: Arc<Mutex<Option<Result<servo::RgbaImage, String>>>> = Arc::new(Mutex::new(None));
+    let slot2 = slot.clone();
+    webview.take_screenshot(None, move |r| {
+        *slot2.lock().unwrap() = Some(r.map_err(|e| format!("{e:?}")));
+    });
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(10) && slot.lock().unwrap().is_none() {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let img = match slot.lock().unwrap().take() {
+        Some(Ok(img)) => img,
+        Some(Err(e)) => {
+            return serde_json::json!({ "id": id, "ok": false, "error": format!("screenshot failed: {e}") });
+        },
+        None => {
+            return serde_json::json!({ "id": id, "ok": false, "error": "screenshot timed out" });
+        },
+    };
+    let (w, h) = img.dimensions();
+    let mut png_bytes: Vec<u8> = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, w, h);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = match enc.write_header() {
+            Ok(writer) => writer,
+            Err(e) => {
+                return serde_json::json!({ "id": id, "ok": false, "error": format!("png header: {e}") });
+            },
+        };
+        if let Err(e) = writer.write_image_data(img.as_raw()) {
+            return serde_json::json!({ "id": id, "ok": false, "error": format!("png data: {e}") });
+        }
+    }
+    let non_blank = img
+        .pixels()
+        .filter(|p| p.0[3] > 0 && (p.0[0] > 0 || p.0[1] > 0 || p.0[2] > 0))
+        .count();
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
+    serde_json::json!({
+        "id": id,
+        "ok": true,
+        "width": w,
+        "height": h,
+        "bytes": png_bytes.len(),
+        "non_blank_pixels": non_blank,
+        "total_pixels": (w as usize) * (h as usize),
+        "png_base64": b64,
+    })
+}
+
 fn main() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
@@ -480,6 +675,8 @@ fn main() {
             "navigate" => handle_navigate(&servo, &webview, &context, &delegate, &req, &id),
             "semantic.get_tree" => handle_semantic(&servo, &webview, &context, &delegate, &id),
             "evaluate" => handle_evaluate(&servo, &webview, &context, &delegate, &req, &id),
+            "key" => handle_key(&servo, &webview, &context, &delegate, &req, &id),
+            "screenshot" => handle_screenshot(&servo, &webview, &context, &delegate, &id),
             "wait" => {
                 let ms = req
                     .get("ms")

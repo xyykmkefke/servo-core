@@ -93,6 +93,14 @@ impl ServoBridge {
     pub fn wait(&mut self, ms: u64) -> Result<Value, String> {
         self.request("wait", json!({ "ms": ms }))
     }
+
+    pub fn key(&mut self, key: &str, modifiers: &str) -> Result<Value, String> {
+        self.request("key", json!({ "key": key, "modifiers": modifiers }))
+    }
+
+    pub fn screenshot(&mut self) -> Result<Value, String> {
+        self.request("screenshot", json!({}))
+    }
 }
 
 impl Drop for ServoBridge {
