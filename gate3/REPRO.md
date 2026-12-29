@@ -1,7 +1,7 @@
 # Gate 3 · 证据索引与复现命令（`servo-core` 侧，B1–B18）
 
 > 本文件只列**可复现命令**与**预期关键输出**；完整实测记录、原始日志摘录与未覆盖边界见 [`探针清单.md`](探针清单.md)。
-> 环境：WSL2 Ubuntu 24.04（`/root/g3/servo-core` 为仓库同步副本；`/root/g0c/servo` 为 fork；`/root/g0c/target-linux` 为 Servo 构建缓存）；Windows 侧二进制在 `C:/tmp/g0-g1-target/debug/` 与 `C:/tmp/g0-rust/target/debug/`。
+> 环境：WSL2 Ubuntu 24.04（`/root/g3/servo-core` 为仓库同步副本；`/root/g0c/servo` 为 fork；`/root/g0c/target-linux` 为 Servo 构建缓存）；Windows 侧二进制在 `D:/capy-build/g0-g1-target/debug/` 与 `D:/capy-build/servo-target/debug/`（`C:/tmp/g0-g1-target`、`C:/tmp/g0-rust/target` 为指向 D: 的目录 junction，旧路径仍可用）。
 
 ## 0. 单元/集成测试（B1–B13）
 
@@ -23,7 +23,7 @@ C:\tmp\servo-test.bat test --offline --workspace -j 2
 | B6 内存仲裁/冷驱逐/背压 | `cargo test -p zenith-arbiter` | 超预算触发 `ResourceExhausted` 与 `Cold-Evicted`；`lease.preempt` 幂等 |
 | B7 SHM 违约校验 | `cargo test -p zenith-shm` | 篡改帧被 `rkyv::access` + CRC 拒绝（Linux 真实 `memfd` 双映射） |
 | B8 强杀轮换 + `GAP_MARKER` | `cargo test -p zenith-pool --test gate3_pool` | 强杀后备用 Worker 接管并记录 gap |
-| B9 混沌套件 | `/root/g3/servo-core/target/debug/chaos-suite`（Windows：`C:/tmp/g0-g1-target/debug/chaos-suite.exe`） | 5 场景全 PASS（SHM 违约 / 强杀轮换 / 高内存冷驱逐 / `lease.preempt` 幂等 / Spool CRC 门控） |
+| B9 混沌套件 | `/root/g3/servo-core/target/debug/chaos-suite`（Windows：`D:/capy-build/g0-g1-target/debug/chaos-suite.exe`） | 5 场景全 PASS（SHM 违约 / 强杀轮换 / 高内存冷驱逐 / `lease.preempt` 幂等 / Spool CRC 门控） |
 | B10 适配器 ↔ 子进程池 | `gate3.rs::worker_pool_integration` | `session.create` 返回 `worker_id`；`session.evict_cold` 关闭 Worker |
 | B11 语义树脱敏 | `gate3.rs::semantic_tree_is_desensitized` | 节点 `name`/`url` 经 `mask_secrets`，`password=[REDACTED]` |
 | B12 MCP 协议兼容 | `gate3.rs::mcp_protocol_compat` | `initialize` 返回 `serverInfo.name=browserd-mcp`；`tools/list`/`tools/call` 可用 |
@@ -37,6 +37,10 @@ cd /root/g3/servo-core/gate3/servo-bridge
 CARGO_TARGET_DIR=/root/g0c/target-linux cargo build --offline \
   --config 'patch.crates-io.servo.path="/root/g0c/servo/components/servo"' -j 4
 cd /root/g3/servo-core && cargo build --offline --bin browserd-mcp -j 4
+
+# 构建（Windows，bat 内已设 D: target + `C:\tmp\disk-guard.ps1` 磁盘守卫；mozjs 预编译包预置在 D: target）
+# cmd.exe /c 'C:\tmp\servo-bridge-win-key.bat'   # → D:/capy-build/servo-target/debug/servo-bridge.exe
+# cmd.exe /c 'C:\tmp\g0-g1-win.bat'              # → D:/capy-build/g0-g1-target/debug/{browserd-mcp,bg-cli,pool-ctl,chaos-suite,mock-worker}.exe
 
 # 端到端（单进程 / 多进程）
 cd /root/g3/servo-core/gate3/servo-bridge
@@ -60,7 +64,7 @@ python3 form_controls_e2e.py
 - `interaction_e2e.py`：`after click_at: real-click`；`after hover: hovered`；`after wheel: scrollY=600`；`back: Page B -> Page A`；`forward: Page B`；`after reload: window.__marker=undefined`；`INTERACTION_EXIT=0`。
 - `form_controls_e2e.py`：`after type_keys: value=abc`；`after scroll_by: scrollY=600`；`after select index 1: b|1`；`after select label Gamma: c|2`；`FORM_CONTROLS_EXIT=0`。
 - macOS：GitHub Actions `b14-macos-servo-bridge`（`macos-latest` arm64）全绿（run 52451488704：补丁应用 + 构建 + e2e 单进程/多进程；`key_screenshot_e2e.py` 步骤已加入 workflow，由后续 run 验证）。
-- Windows：`C:/tmp/g0-rust/target/debug/servo-bridge.exe` + `C:/tmp/g0-g1-target/debug/browserd-mcp.exe` 实跑单进程与 `--multiprocess`（见 `探针清单.md` §3）。
+- Windows：`D:/capy-build/servo-target/debug/servo-bridge.exe`（2026-12-29 17:09 重编，含全部桥方法）+ `D:/capy-build/g0-g1-target/debug/browserd-mcp.exe`（17:21 重编，含 `type_keys`/`scroll_by`/`select`）实跑 `e2e_drive.py`（单进程 + `--multiprocess`）、`key_screenshot_e2e.py`、`interaction_e2e.py`、`form_controls_e2e.py` 全部通过（见 `探针清单.md` §3）。
 
 ## 2. B15 `RealContentPool` + `pool-ctl`
 

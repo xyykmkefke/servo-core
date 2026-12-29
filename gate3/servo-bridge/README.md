@@ -1,7 +1,7 @@
 # Gate 3 · `servo-bridge`（真实 Servo 无窗口 WebView 桥）
 
 > 对应：总书 **第五部分 Gate 3** 第 1 项（`browserd-mcp` 驱动真实 Servo `WebView`）
-> 平台：Linux（本机在 WSL2 Ubuntu 24.04 上构建与实跑）；Windows 侧 `browserd-mcp` 默认走内置占位状态机。
+> 平台：Linux（WSL2 Ubuntu 24.04）、Windows 原生与 macOS（GitHub Actions）均已构建并实跑；未配置 `BROWSERD_SERVO_BRIDGE` 时 `browserd-mcp` 仍走内置占位状态机。Windows 二进制：`D:/capy-build/servo-target/debug/servo-bridge.exe` 与 `D:/capy-build/g0-g1-target/debug/browserd-mcp.exe`（由 `C:\tmp\servo-bridge-win-key.bat`、`C:\tmp\g0-g1-win.bat` 构建，target 在 D: 盘）。
 
 ## 作用
 
