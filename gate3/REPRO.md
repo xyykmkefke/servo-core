@@ -113,7 +113,7 @@ python3 perf_baseline.py
 
 预期：各站 `load_status=Complete` 并记录 `title`/`semantic_nodes`/登录或挑战标记；性能基线 `navigate p50 244.1ms / p95 6079.1ms`、`semantic.get_tree p50 1700.0ms / p95 6471.9ms`（5 站 × 3 次）。日志：`/root/g3/perf-baseline.log`、`/root/g3/site-baseline-8.log`。
 
-复跑记录（2026-12-29，外网波动 + 并发 WPT）：8 站中 `bing.com`/`example.com`/`developer.mozilla.org` 正常（`semantic_nodes` 17/35/2152），`docs.rs` 标题为空且 3 次 navigate 均 30s 超时，`baidu.com`/`wikipedia.org`/`news.ycombinator.com`/`demo.guru99.com` 返回 `Error loading page`；`perf_baseline.py` 本次 `navigate p50=680.8ms / p95=30062.6ms`、`semantic.get_tree p50=703.8ms / p95=10697.8ms`。结论：属网络原因，需在空闲网络下复测；详见 `探针清单.md` §3。
+复跑记录（2026-12-29，WSL2 Xvfb）：网络恢复后 6/8 站正常（`docs.rs` `Docs.rs` 440 节点、`baidu.com` 847、`bing.com` 496、`example.com` 523、`developer.mozilla.org` 2143、`demo.guru99.com` `Login Page` 411），`wikipedia.org` 与 `news.ycombinator.com` 本机网络 curl 15s 超时不可达（`Error loading page`）；`perf_baseline.py`：`navigate p50=444.0ms / p95=1622.9ms`（min 49.7 / max 5052.6）、`semantic.get_tree p50=5369.3ms / p95=8303.3ms`（min 542.2 / max 10129.7）。首次复跑时因网络抖动 + 并发 WPT 出现 `docs.rs` 3 次 30s 超时与 4 站 `Error loading page`；详见 `探针清单.md` §3。
 
 ## 5. B18 真实站点流程（公开凭据 / 本地 mock 挑战页）
 
