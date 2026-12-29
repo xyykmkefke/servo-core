@@ -8,6 +8,11 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 - `mask_secrets` 扩展：引号包裹的 `password`/`token` 值、`secret` / `api_key` / `apikey` / `access_token` / `refresh_token` / `client_secret`、`Basic` 认证、独立 JWT、邮箱、手机号；`mask_secrets_matrix` 追加 10 组用例（29 passed 不变，断言在既有测试内）。
 
+### Tests
+
+- `zenith-arbiter` 新增 5 个测试：LRU 多会话驱逐顺序（`lru_order_and_multi_eviction`）、精确预算不驱逐（`exact_budget_fit_does_not_evict`）、可驱逐性矩阵（`evictability_matrix`）、恢复预算与错误路径（`restore_respects_budget_and_errors`）、重复/缺失会话错误（`duplicate_and_missing_session_errors`）。
+- `cargo test --workspace`：34 passed（Linux）/ 33 passed（Windows）。
+
 ## v1.0.0 — 2026-12-29
 
 ### Highlights

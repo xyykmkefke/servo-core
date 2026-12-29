@@ -76,7 +76,7 @@ servo-core/
 ## 快速开始
 
 ```bash
-# WSL2：单元/集成测试（29 passed）
+# WSL2：单元/集成测试（34 passed）
 cd /root/g3/servo-core && cargo test --offline --workspace -j 4
 
 # Windows（Git Bash 下通过 bat 调 vcvars64；target 在 D:/capy-build/）
@@ -118,7 +118,7 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 | Gate 1（G1–G5） | ✔ 通过 | [`gate1/探针清单.md`](gate1/探针清单.md) |
 | Gate 3（B1–B18） | ✔ 通过 | [`gate3/探针清单.md`](gate3/探针清单.md) |
 
-- **测试规模**：`cargo test --workspace` 27 passed（Windows）/ 29 passed（Linux，含 `mask_secrets_matrix`、`memfd` 双映射）；`chaos-suite` 5/5 PASS。
+- **测试规模**：`cargo test --workspace` 33 passed（Windows）/ 34 passed（Linux，含 `mask_secrets_matrix`、`memfd` 双映射、`zenith-arbiter` 7 个）；`chaos-suite` 5/5 PASS。
 - **CI**：`linux-tests.yml`（`cargo test --workspace --locked`）、`b14-macos-servo-bridge.yml`（补丁应用 + `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）。
 - **真实 Servo 端到端**（WSL2、Windows 原生、macOS CI 均通过）：
   - `e2e_drive.py`：`navigate` Complete、语义树 19→21 节点、`clicked-by-step-action=True`、`spool.status next_seq=2`、`bg-cli ingest events=1 visits=1`（多进程 17→19 节点）。

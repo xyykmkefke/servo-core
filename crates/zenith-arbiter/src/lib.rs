@@ -428,4 +428,215 @@ mod tests {
         assert_eq!(s.record.url, "https://docs.rs/s1");
         assert!(arb.evicted().is_empty());
     }
+
+    #[test]
+    fn lru_order_and_multi_eviction() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            300,
+        )
+        .unwrap();
+        arb.register(
+            record("s2"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            300,
+        )
+        .unwrap();
+        arb.register(
+            record("s3"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            300,
+        )
+        .unwrap();
+        arb.touch("s1").unwrap();
+        arb.request_new_session(
+            record("s4"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            500,
+        )
+        .unwrap();
+        let ids: Vec<&str> = arb
+            .evicted()
+            .iter()
+            .map(|r| r.session_id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["s2", "s3"]);
+        assert!(arb.get("s1").is_some());
+        assert!(arb.get("s4").is_some());
+        assert_eq!(arb.in_use(), 800);
+    }
+
+    #[test]
+    fn exact_budget_fit_does_not_evict() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            400,
+        )
+        .unwrap();
+        arb.request_new_session(
+            record("s2"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            600,
+        )
+        .unwrap();
+        assert!(arb.evicted().is_empty());
+        assert!(arb.get("s1").is_some());
+        assert_eq!(arb.in_use(), 1000);
+    }
+
+    #[test]
+    fn evictability_matrix() {
+        let cases = [
+            (RenderState::AttachedVisible, LeaseState::Unowned, false),
+            (RenderState::DetachedSemantic, LeaseState::HumanOwned, false),
+            (
+                RenderState::FrozenSuspended,
+                LeaseState::AgentOwned {
+                    agent_id: "a7".into(),
+                },
+                false,
+            ),
+            (
+                RenderState::DetachedSemantic,
+                LeaseState::HandoffSuspended {
+                    reason: "captcha".into(),
+                },
+                false,
+            ),
+            (RenderState::DetachedSemantic, LeaseState::Unowned, true),
+            (RenderState::FrozenSuspended, LeaseState::Unowned, true),
+        ];
+        for (render, lease, expected) in cases {
+            let s = SessionMem {
+                record: record("x"),
+                render,
+                lease,
+                bytes: 1,
+                last_used: 1,
+            };
+            assert_eq!(MemoryArbiter::is_evictable(&s), expected, "{render:?}");
+        }
+    }
+
+    #[test]
+    fn restore_respects_budget_and_errors() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            400,
+        )
+        .unwrap();
+        arb.register(
+            record("s2"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            400,
+        )
+        .unwrap();
+        arb.register(
+            record("s3"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            200,
+        )
+        .unwrap();
+        arb.evict_cold("s1").unwrap();
+        arb.request_new_session(
+            record("s4"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            400,
+        )
+        .unwrap();
+        assert_eq!(arb.in_use(), 1000);
+        // s1 恢复需 400B：仅 s3(200B) 可驱逐，仍不足 → 背压且不提交驱逐
+        let err = arb.restore("s1", 400).unwrap_err();
+        assert!(matches!(err, ArbiterError::ResourceExhausted { .. }));
+        assert!(arb.get("s3").is_some());
+        assert_eq!(arb.evicted().len(), 1);
+        // 释放 s4 后恢复成功
+        arb.remove("s4").unwrap();
+        arb.restore("s1", 400).unwrap();
+        assert!(arb.get("s1").is_some());
+        assert!(arb.get("s3").is_some());
+        assert!(arb.evicted().is_empty());
+        // 已恢复 / 不存在的归档记录
+        assert_eq!(
+            arb.restore("s1", 400).unwrap_err(),
+            ArbiterError::NotFound {
+                session_id: "s1".to_string()
+            }
+        );
+        assert!(matches!(
+            arb.restore("nope", 1).unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+    }
+
+    #[test]
+    fn duplicate_and_missing_session_errors() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            100,
+        )
+        .unwrap();
+        assert_eq!(
+            arb.register(
+                record("s1"),
+                RenderState::DetachedSemantic,
+                LeaseState::Unowned,
+                100
+            )
+            .unwrap_err(),
+            ArbiterError::AlreadyExists {
+                session_id: "s1".to_string()
+            }
+        );
+        assert!(matches!(
+            arb.request_new_session(
+                record("s1"),
+                RenderState::AttachedVisible,
+                LeaseState::HumanOwned,
+                100
+            )
+            .unwrap_err(),
+            ArbiterError::AlreadyExists { .. }
+        ));
+        assert!(matches!(
+            arb.touch("missing").unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert!(matches!(
+            arb.set_render("missing", RenderState::AttachedVisible)
+                .unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert!(matches!(
+            arb.set_lease("missing", LeaseState::Unowned).unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert!(matches!(
+            arb.evict_cold("missing").unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert!(matches!(
+            arb.remove("missing").unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+    }
 }
