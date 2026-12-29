@@ -21,6 +21,22 @@
 | html-canvas | `html/canvas` | 4099 | 4078 | 12 CRASH + 1 ERROR + 3 TIMEOUT + 1 passed unexpectedly + 8 unexpected subtest | `/root/g3/wpt-html-canvas.log` | 集中在 `imagebitmap/createImageBitmap-*` 与 `wide-gamut-canvas` 视频用例；`OffscreenRenderingContextId` 缺 `webgl` 枚举 |
 | html-browsers | `html/browsers` | 841 | 833 | 4 CRASH + 1 unexpectedly OK + 4 unexpected subtest | `/root/g3/wpt-html-browsers.log` | 3690.6s；4 CRASH：`read-media/cross-origin-video.html`、`read-media/pageload-video.html`、`navigating-across-documents/initial-empty-document/window-open-aboutblank.html`、`the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html`；意外子测试：`navigation-unload-same-origin-fragment.html`（PASS [expected FAIL]）、`refresh/same-document-refresh.html`（PASS [expected FAIL]）、`cross-origin-top-navigation-with-user-activation-in-parent.window.html`（OK [expected TIMEOUT]，子测试 FAIL）、`replace-before-load/window-open-popup.html`（子测试 FAIL） |
 | html-small | `html/cross-origin-opener-policy`、`html/cross-origin-embedder-policy`、`html/document-isolation-policy`、`html/infrastructure`、`html/user-activation`、`html/obsolete`、`html/links`、`html/capability-delegation`、`html/meta`、`html/the-xhtml-syntax` | 614 | 358（另有 91 skipped） | 1 CRASH + 13 ERROR + 29 TIMEOUT + 1 unexpectedly OK + 245 unexpected subtest | `/root/g3/wpt-html-small.log` | 2959.3s；失败集中在 Reporting API（`cross-origin-opener-policy/reporting` 50、`historical` 10）、Service Worker / Cache Storage（`cross-origin-embedder-policy/credentialless` 25，`navigator.serviceWorker is undefined` / `caches is not defined`）、SharedArrayBuffer（`infrastructure/safe-passing-of-structured-data` 21，`SharedArrayBuffer is not defined`）；1 CRASH 为 `user-activation/navigate-sameorigin-chain.html` |
+| js-misc | `fetch/`、`workers/`、`encoding/`、`streams/`、`FileAPI/`、`IndexedDB/`、`WebCryptoAPI/`、`pointerevents/`、`resize-observer/`、`intersection-observer/`、`selection/`、`focus/` | 4995 | 4647 | 6 CRASH + 140 ERROR + 3 TIMEOUT + 1 unexpectedly OK + 201 unexpected subtest | `/root/g3/wpt-js-misc.log` | 3978.0s；失败集中在 WebCryptoAPI（`crypto.subtle is undefined`、`modern-algos`/`secure-curves`、错误类型 `SyntaxError`/`DataError` 实际为 `TypeError`）与少量 `fetch/`（content-encoding br/zstd、orb、metadata、range）与 IndexedDB sharedworker 超时 |
+| css-color | `css/css-color` | 396 | 396 | 0 | `/root/g3/wpt-css-color.log` | 75.5s，全过（`EXIT=0`） |
+| css-variables | `css/css-variables` | 252 | 252 | 0 | `/root/g3/wpt-css-variables.log` | 69.8s，全过（`EXIT=0`） |
+| css-cascade | `css/css-cascade` | 162 | 162 | 0 | `/root/g3/wpt-css-cascade.log` | 14.8s，全过（`EXIT=0`） |
+| css-selectors | `css/selectors` | 842 | 842 | 0 | `/root/g3/wpt-css-selectors.log` | 314.2s，全过（`EXIT=0`） |
+| css-grid | `css/css-grid` | 2617 | 2617 | 0 | `/root/g3/wpt-css-grid.log` | 166.0s，全过（`EXIT=0`） |
+| css-text | `css/css-text` | 2070 | 2052 | 18 个测试/子测试（`PASS [expected FAIL]` 与 `FAIL [expected PASS]`） | `/root/g3/wpt-css-text.log` | 198.2s；`line-break/*-hyphens-001`、`word-break/*`、`white-space-intrinsic-size-023`、`hanging-punctuation-inline-001`、`segment-break-transformation-unremovable-1..4` 等排版差异 |
+| css-flexbox | `css/css-flexbox` | 1445 | 1444 | 1 FAIL（`flexbox-align-self-horiz-001-block.xhtml`） | `/root/g3/wpt-css-flexbox.log` | 174.5s |
+| css-overflow | `css/css-overflow` | 1028 | 1026 | 2 TIMEOUT（`overflow-video.html`、`overflow-video-hidden.html`） | `/root/g3/wpt-css-overflow.log` | 336.2s；视频栈缺失 |
+| css-sizing | `css/css-sizing` | 883 | 830 | 1 CRASH + 26 unexpected subtest | `/root/g3/wpt-css-sizing.log` | 325.0s；`contain-intrinsic-size`（Web Animations 未支持：`'from' value should be supported`、`Web Animations should be supported`） |
+| css-fonts | `css/css-fonts` | 576 | 572 | 4（`font-variant-emoji-1.html`、`test-synthetic-italic.html`、`matching/font-unicode-presented-as-emoji-outline.html` 等） | `/root/g3/wpt-css-fonts.log` | 224.3s |
+| css-backgrounds | `css/css-backgrounds` | 669 | 669 | 0 | `/root/g3/wpt-css-backgrounds.log` | 575.4s，全过（`EXIT=0`） |
+| css-writing-modes | `css/css-writing-modes` | 1272 | 1272 | 0 | `/root/g3/wpt-css-writing-modes.log` | 80.3s，全过（`EXIT=0`） |
+| css-ui | `css/css-ui` | 1089 | 1089 | 0 | `/root/g3/wpt-css-ui.log` | 241.8s，全过（`EXIT=0`） |
+| css-transforms | `css/css-transforms` | 937 | 937 | 0 | `/root/g3/wpt-css-transforms.log` | 571.0s，全过（`EXIT=0`） |
+| css-rest | `css/` 其余目录（batch4，约 2.2 万文件） | 进行中 | — | — | `/root/g3/wpt-css4-*.log` | 进行中 |
 
 ## 失败归因（初步）
 
@@ -39,3 +55,9 @@
 | Service Worker / Cache Storage | `cross-origin-embedder-policy/credentialless/*`（25）、`*-service-worker*.https.html`、`cache-storage-reporting-*.https.html` | `navigator.serviceWorker is undefined`、`caches is not defined`（Servo 上游未实现 Service Worker 与 Cache Storage） |
 | SharedArrayBuffer / 跨源隔离 | `infrastructure/safe-passing-of-structured-data/shared-array-buffers/*`（21） | `SharedArrayBuffer is not defined`（servoshell 未开启跨源隔离相关能力） |
 | 用户激活导航 | `user-activation/navigate-sameorigin-chain.html`（CRASH） | 连续同源导航链触发崩溃 |
+| WebCryptoAPI 未实现 | `WebCryptoAPI/*`（约 320 个测试：`generateKey` 92、`modern-algos` 81、`derive_bits_keys` 37、`import_export` 27、`secure-curves` 26、`serialization` 24 等） | `crypto.subtle is undefined`（Servo 未实现 SubtleCrypto）；错误类型差异（期望 `SyntaxError`/`DataError` 实际 `TypeError`） |
+| fetch 编码/范围 | `fetch/content-encoding/{br,zstd,gzip}/*`、`fetch/orb/*`（CRASH）、`fetch/metadata/track.https.sub.html`（CRASH）、`fetch/range/non-matching-range-response.html`（CRASH） | Brotli/Zstd 解码与 fetch 部分特性未实现/崩溃 |
+| IndexedDB sharedworker | `IndexedDB/idbobjectstore-rename-store.any.sharedworker.html`、`IndexedDB/transaction-abort-index-metadata-revert.any.sharedworker.html`（TIMEOUT） | SharedWorker 下 IndexedDB 用例超时 |
+| CSS 文本排版差异 | `css-text/line-break/*-hyphens-001`、`word-break/*`、`white-space-intrinsic-size-023`、`hanging-punctuation-inline-001` | 断行/词内换行/固有尺寸排版与参考实现差异（部分 `PASS [expected FAIL]` 为 WPT 预期偏保守） |
+| Web Animations 未支持 | `css-sizing/contain-intrinsic-size/*`（26 unexpected subtest） | `Web Animations should be supported` / `'from' value should be supported` 断言失败 |
+| 视频栈缺失（CSS） | `css-overflow/overflow-video.html`、`overflow-video-hidden.html`（TIMEOUT） | 同媒体栈缺失 |
