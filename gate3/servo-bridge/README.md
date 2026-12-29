@@ -23,6 +23,11 @@
   `hover`（`target` 为 `"x,y"`）、`wheel`（`target` 为 `"x,y"`，`text` 为 `delta_y`，负值向下滚动）调用桥的 `mouse` 方法，
   经 `notify_input_event(InputEvent::MouseMove/MouseButton/Wheel)` 注入真实输入事件；`back`/`forward`/`reload`
   调用桥的 `history` 方法（`WebView::go_back/go_forward/reload`）并等待加载完成；
+- 真实表单控件：`type_keys`（`target` 可选选择器先 `focus()`，`text` 为逐字符文本）调用桥的 `type` 方法，
+  逐字符注入 `InputEvent::Keyboard` Down/Up；`scroll_by`（`text` 为 `dy`，`target` 可选 `"x,y"`）调用桥的 `scroll`
+  方法（`WebView::notify_scroll_event(Scroll::Delta(...))`）；`select`（`target` 为选项下标或 `text` 为选项 label）
+  调用桥的 `select` 方法，处理 `<select>` 触发的 `EmbedderControl::SelectElement`（`show_embedder_control` 回调捕获 →
+  `select()` + `submit()`）；注意点击 `<select>` 第一次聚焦、第二次打开下拉（与真实浏览器一致）；
 - 挑战检测：Agent-Owned 会话 `navigate` 到含挑战标记（`captcha`/`verify you are human`/`人机验证`/`验证码` 等）的页面时，
   `browserd-mcp` 自动把会话挂起为 `Handoff-Suspended`（`-32005`），等待人类 `handoff.release` 接管；不自动求解验证码；
 - `semantic.get_tree`：从 AccessKit `TreeUpdate` 现算无障碍树（`node_id/role/name/value/bounds`），
@@ -50,7 +55,13 @@
   → {"id":7,"ok":true,"direction":"back","url":"...","title":"...","load_status":"Complete"}
 {"id":8,"method":"mouse","kind":"click","x":80,"y":40,"button":"left"}
   → {"id":8,"ok":true,"kind":"click","x":80.0,"y":40.0}
-{"id":9,"method":"ping"} / {"id":10,"method":"shutdown"}
+{"id":9,"method":"type","text":"abc"}
+  → {"id":9,"ok":true,"typed":3}
+{"id":10,"method":"scroll","dx":0,"dy":600,"x":400,"y":300}
+  → {"id":10,"ok":true,"dx":0.0,"dy":600.0}
+{"id":11,"method":"select","index":1}
+  → {"id":11,"ok":true,"selected":1,"options":[{"id":0,"label":"Alpha","disabled":false},...]}
+{"id":12,"method":"ping"} / {"id":13,"method":"shutdown"}
 ```
 
 ## 构建（WSL2）
@@ -92,6 +103,7 @@ python3 login_flow_site2.py      # demo.guru99.com 真实 form POST → Successf
 python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005 Handoff-Suspended → 人类接管手动完成验证
 python3 key_screenshot_e2e.py    # 真实键盘事件（type + Enter 表单提交、Ctrl+a 修饰键）与 session.screenshot PNG 回读
 python3 interaction_e2e.py       # 真实鼠标点击/悬停/滚轮 + back/forward/reload 历史导航
+python3 form_controls_e2e.py     # 真实逐字符键盘输入 type_keys + 真实 Scroll 事件 scroll_by + <select> EmbedderControl select
 python3 perf_baseline.py         # navigate / semantic.get_tree 延迟基线（5 站 × 3 次）
 ```
 

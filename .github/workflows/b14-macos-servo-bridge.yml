@@ -76,3 +76,11 @@ jobs:
           export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
           export E2E_ROOT="$RUNNER_TEMP/interaction-e2e-macos"
           python3 gate3/servo-bridge/interaction_e2e.py
+
+      - name: run form_controls_e2e.py
+        run: |
+          set -e
+          export SERVO_BRIDGE_BIN="$GITHUB_WORKSPACE/gate3/servo-bridge/target/debug/servo-bridge"
+          export BROWSERD_MCP_BIN="$GITHUB_WORKSPACE/target/debug/browserd-mcp"
+          export E2E_ROOT="$RUNNER_TEMP/form-controls-e2e-macos"
+          python3 gate3/servo-bridge/form_controls_e2e.py

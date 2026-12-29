@@ -11,7 +11,10 @@
 //!   - `{"id":6,"method":"screenshot"}` → `{ok, width, height, bytes, non_blank_pixels, png_base64}`
 //!   - `{"id":7,"method":"history","direction":"back|forward|reload","amount":1}` → `{ok, url, title, load_status}`
 //!   - `{"id":8,"method":"mouse","kind":"move|click|wheel","x":80,"y":40,"button":"left","delta_y":-600}` → `{ok, kind, x, y}`
-//!   - `{"id":9,"method":"ping"}` / `{"id":10,"method":"shutdown"}`
+//!   - `{"id":9,"method":"type","text":"hello"}` → `{ok, typed}`
+//!   - `{"id":10,"method":"scroll","dx":0,"dy":600,"x":400,"y":300}` → `{ok, dx, dy}`
+//!   - `{"id":11,"method":"select","index":1}` / `{"method":"select","label":"..."}` → `{ok, selected, options}`
+//!   - `{"id":12,"method":"ping"}` / `{"id":13,"method":"shutdown"}`
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -25,9 +28,10 @@ use dpi::PhysicalSize;
 use euclid::Scale;
 use gleam::gl;
 use servo::{
-    Code, DevicePoint, InputEvent, Key, KeyboardEvent, KeyState, Location, Modifiers,
-    MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, RenderingContext,
-    ServoBuilder, WebView, WebViewBuilder, WebViewDelegate, WebViewPoint, WheelDelta, WheelEvent,
+    Code, DevicePoint, DeviceVector2D, EmbedderControl, EmbedderControlId, InputEvent, Key,
+    KeyboardEvent, KeyState, Location, Modifiers, MouseButton, MouseButtonAction, MouseButtonEvent,
+    MouseMoveEvent, NamedKey, RenderingContext, Scroll, SelectElementOptionOrOptgroup, ServoBuilder,
+    WebView, WebViewBuilder, WebViewDelegate, WebViewPoint, WebViewVector, WheelDelta, WheelEvent,
     WheelMode,
 };
 use surfman::{
@@ -211,6 +215,7 @@ struct BridgeDelegate {
     dirty: Cell<bool>,
     complete: Cell<bool>,
     updates: Arc<Mutex<Vec<servo::accesskit::TreeUpdate>>>,
+    control: RefCell<Option<EmbedderControl>>,
 }
 
 impl WebViewDelegate for BridgeDelegate {
@@ -225,6 +230,15 @@ impl WebViewDelegate for BridgeDelegate {
     }
     fn notify_accessibility_tree_update(&self, _: WebView, update: servo::accesskit::TreeUpdate) {
         self.updates.lock().unwrap().push(update);
+    }
+    fn show_embedder_control(&self, _: WebView, embedder_control: EmbedderControl) {
+        *self.control.borrow_mut() = Some(embedder_control);
+    }
+    fn hide_embedder_control(&self, _: WebView, control_id: EmbedderControlId) {
+        let mut slot = self.control.borrow_mut();
+        if slot.as_ref().map(|c| c.id()) == Some(control_id) {
+            *slot = None;
+        }
     }
 }
 
@@ -693,6 +707,151 @@ fn handle_mouse(
     serde_json::json!({ "id": id, "ok": true, "kind": kind, "x": x, "y": y })
 }
 
+fn handle_type(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let text = req.get("text").and_then(|t| t.as_str()).unwrap_or("");
+    let mut typed = 0usize;
+    for ch in text.chars() {
+        let (key, code) = parse_key(&ch.to_string());
+        let down = KeyboardEvent::new_without_event(
+            KeyState::Down,
+            key.clone(),
+            code,
+            Location::Standard,
+            Modifiers::empty(),
+            false,
+            false,
+        );
+        webview.notify_input_event(InputEvent::Keyboard(down));
+        spin_for(servo, webview, context, delegate, 25);
+        let up = KeyboardEvent::new_without_event(
+            KeyState::Up,
+            key,
+            code,
+            Location::Standard,
+            Modifiers::empty(),
+            false,
+            false,
+        );
+        webview.notify_input_event(InputEvent::Keyboard(up));
+        spin_for(servo, webview, context, delegate, 25);
+        typed += 1;
+    }
+    serde_json::json!({ "id": id, "ok": true, "typed": typed })
+}
+
+fn handle_scroll(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let dx = req.get("dx").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let dy = req.get("dy").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let x = req.get("x").and_then(|v| v.as_f64()).unwrap_or(400.0) as f32;
+    let y = req.get("y").and_then(|v| v.as_f64()).unwrap_or(300.0) as f32;
+    let point = WebViewPoint::Device(DevicePoint::new(x, y));
+    webview.notify_scroll_event(
+        Scroll::Delta(WebViewVector::Device(DeviceVector2D::new(dx, dy))),
+        point,
+    );
+    spin_for(servo, webview, context, delegate, 250);
+    serde_json::json!({ "id": id, "ok": true, "dx": dx, "dy": dy })
+}
+
+fn handle_select(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    spin_for(servo, webview, context, delegate, 100);
+    let control = delegate.control.borrow_mut().take();
+    let Some(control) = control else {
+        return serde_json::json!({ "id": id, "ok": false, "error": "no embedder control pending" });
+    };
+    match control {
+        EmbedderControl::SelectElement(mut sel) => {
+            let options: Vec<serde_json::Value> = sel
+                .options()
+                .iter()
+                .map(|o| match o {
+                    SelectElementOptionOrOptgroup::Option(opt) => serde_json::json!({
+                        "id": opt.id,
+                        "label": opt.label,
+                        "disabled": opt.is_disabled,
+                    }),
+                    SelectElementOptionOrOptgroup::Optgroup { label, options } => serde_json::json!({
+                        "optgroup": label,
+                        "options": options.iter().map(|opt| serde_json::json!({
+                            "id": opt.id,
+                            "label": opt.label,
+                            "disabled": opt.is_disabled,
+                        })).collect::<Vec<_>>(),
+                    }),
+                })
+                .collect();
+            let index = req.get("index").and_then(|v| v.as_u64()).map(|v| v as usize);
+            let label = req.get("label").and_then(|v| v.as_str());
+            let chosen = match (index, label) {
+                (Some(i), _) => Some(i),
+                (None, Some(l)) => sel.options().iter().position(|o| match o {
+                    SelectElementOptionOrOptgroup::Option(opt) => opt.label == l,
+                    SelectElementOptionOrOptgroup::Optgroup { label, .. } => label == l,
+                }),
+                (None, None) => None,
+            };
+            let Some(chosen) = chosen else {
+                return serde_json::json!({
+                    "id": id,
+                    "ok": false,
+                    "error": "option not found (pass index or label)",
+                    "options": options,
+                });
+            };
+            if chosen >= sel.options().len() {
+                return serde_json::json!({
+                    "id": id,
+                    "ok": false,
+                    "error": format!("index {chosen} out of range"),
+                    "options": options,
+                });
+            }
+            sel.select(vec![chosen]);
+            sel.submit();
+            spin_for(servo, webview, context, delegate, 150);
+            serde_json::json!({
+                "id": id,
+                "ok": true,
+                "selected": chosen,
+                "options": options,
+            })
+        },
+        other => {
+            let kind = match &other {
+                EmbedderControl::ColorPicker(_) => "color-picker",
+                EmbedderControl::FilePicker(_) => "file-picker",
+                EmbedderControl::InputMethod(_) => "input-method",
+                EmbedderControl::SimpleDialog(_) => "simple-dialog",
+                EmbedderControl::ContextMenu(_) => "context-menu",
+                EmbedderControl::Tooltip(_) => "tooltip",
+                EmbedderControl::SelectElement(_) => "select-element",
+            };
+            serde_json::json!({ "id": id, "ok": false, "error": format!("unsupported embedder control: {kind}") })
+        },
+    }
+}
+
 fn main() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
@@ -749,6 +908,7 @@ fn main() {
         dirty: Cell::new(false),
         complete: Cell::new(false),
         updates: Arc::new(Mutex::new(Vec::new())),
+        control: RefCell::new(None),
     });
 
     let url = Url::parse("about:blank").expect("about:blank");
@@ -804,6 +964,9 @@ fn main() {
             "screenshot" => handle_screenshot(&servo, &webview, &context, &delegate, &id),
             "history" => handle_history(&servo, &webview, &context, &delegate, &req, &id),
             "mouse" => handle_mouse(&servo, &webview, &context, &delegate, &req, &id),
+            "type" => handle_type(&servo, &webview, &context, &delegate, &req, &id),
+            "scroll" => handle_scroll(&servo, &webview, &context, &delegate, &req, &id),
+            "select" => handle_select(&servo, &webview, &context, &delegate, &req, &id),
             "wait" => {
                 let ms = req
                     .get("ms")

@@ -836,6 +836,56 @@ impl Adapter {
                     "result": resp.get("kind").cloned().unwrap_or(Value::Null),
                 }));
             }
+            if action == "type_keys" {
+                if let Some(sel) = target.as_deref() {
+                    let js = format!(
+                        "(() => {{ const el = document.querySelector({}); if (!el) return 'not-found'; el.focus(); return 'focused'; }})()",
+                        serde_json::to_string(sel).unwrap_or_else(|_| "\"\"".to_string())
+                    );
+                    bridge
+                        .evaluate(&js)
+                        .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge focus failed: {e}")))?;
+                }
+                let resp = bridge
+                    .type_text(text.as_deref().unwrap_or(""))
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge type failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("typed").cloned().unwrap_or(Value::Null),
+                }));
+            }
+            if action == "scroll_by" {
+                let dy = text
+                    .as_deref()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(400.0);
+                let (x, y) = parse_coords(target.as_deref().unwrap_or("400,300"));
+                let resp = bridge
+                    .scroll(0.0, dy, x, y)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge scroll failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("dy").cloned().unwrap_or(Value::Null),
+                }));
+            }
+            if action == "select" {
+                let index = target.as_deref().and_then(|s| s.parse::<u64>().ok());
+                let label = text.as_deref();
+                let resp = bridge
+                    .select(index, label)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge select failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("selected").cloned().unwrap_or(Value::Null),
+                    "options": resp.get("options").cloned().unwrap_or(Value::Null),
+                }));
+            }
             let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
             let resp = bridge
                 .evaluate(&js)
@@ -1199,7 +1249,7 @@ fn mcp_tools() -> Vec<Value> {
                    "title": {"type": "string"}, "text": {"type": "string"},
                    "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
                    "required": ["session_id", "url", "lease_epoch", "request_id"]}}),
-        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/key/press/back/forward/reload/hover/click_at/wheel/evaluate)",
+        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/key/press/back/forward/reload/hover/click_at/wheel/type_keys/scroll_by/select/evaluate)",
                "inputSchema": {"type": "object", "properties": {
                    "session_id": {"type": "string"}, "action": {"type": "string"},
                    "target": {"type": "string"}, "text": {"type": "string"},

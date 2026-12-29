@@ -109,6 +109,25 @@ impl ServoBridge {
     pub fn mouse(&mut self, params: Value) -> Result<Value, String> {
         self.request("mouse", params)
     }
+
+    pub fn type_text(&mut self, text: &str) -> Result<Value, String> {
+        self.request("type", json!({ "text": text }))
+    }
+
+    pub fn scroll(&mut self, dx: f64, dy: f64, x: f64, y: f64) -> Result<Value, String> {
+        self.request("scroll", json!({ "dx": dx, "dy": dy, "x": x, "y": y }))
+    }
+
+    pub fn select(&mut self, index: Option<u64>, label: Option<&str>) -> Result<Value, String> {
+        let mut params = json!({});
+        if let Some(i) = index {
+            params["index"] = json!(i);
+        }
+        if let Some(l) = label {
+            params["label"] = json!(l);
+        }
+        self.request("select", params)
+    }
 }
 
 impl Drop for ServoBridge {
