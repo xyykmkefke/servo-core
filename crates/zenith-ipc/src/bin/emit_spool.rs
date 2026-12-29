@@ -3,7 +3,6 @@
 //! 用法：emit_spool.exe <spool_dir> [gate0b_probe.exe]
 //! 完成后运行：bg-cli.exe --root <data_root> ingest <spool_dir> && ... search 语义树
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

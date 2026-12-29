@@ -91,7 +91,7 @@ pub fn canonical_url(raw: &str, sensitive_params: &HashSet<String>) -> String {
 fn host_of(url: &str) -> String {
     let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
     let authority = rest.split('/').next().unwrap_or(rest);
-    authority.split('@').last().unwrap_or(authority)
+    authority.split('@').next_back().unwrap_or(authority)
         .split(':').next().unwrap_or(authority).to_ascii_lowercase()
 }
 

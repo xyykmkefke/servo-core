@@ -813,15 +813,10 @@ impl Adapter {
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
         // 真实 Servo 桥（可选）：从真实 WebView 无障碍树取语义树并回填会话
-        if self.servo_bridge.is_some() {
-            let resp = self
-                .servo_bridge
-                .as_mut()
-                .expect("checked above")
-                .semantic_tree()
-                .map_err(|e| {
-                    (ERR_SERVO_BRIDGE, format!("servo bridge semantic.get_tree failed: {e}"))
-                })?;
+        if let Some(bridge) = self.servo_bridge.as_mut() {
+            let resp = bridge.semantic_tree().map_err(|e| {
+                (ERR_SERVO_BRIDGE, format!("servo bridge semantic.get_tree failed: {e}"))
+            })?;
             let url = {
                 let session = self
                     .sessions

@@ -319,7 +319,7 @@ fn scenario_lease_preempt() -> Result<String, String> {
     let replay = cp
         .authorize_and_record(&agent, &req("navigate", w.clone()))
         .map_err(|e| format!("{e:?}"))?;
-    if !matches!(replay, Some(_)) {
+    if replay.is_none() {
         return Err("expected idempotent replay".into());
     }
     cp.authorize_and_record(&human, &req("lease.preempt", json!({})))
