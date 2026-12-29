@@ -113,6 +113,8 @@ python3 perf_baseline.py
 
 预期：各站 `load_status=Complete` 并记录 `title`/`semantic_nodes`/登录或挑战标记；性能基线 `navigate p50 244.1ms / p95 6079.1ms`、`semantic.get_tree p50 1700.0ms / p95 6471.9ms`（5 站 × 3 次）。日志：`/root/g3/perf-baseline.log`、`/root/g3/site-baseline-8.log`。
 
+复跑记录（2026-12-29，外网波动 + 并发 WPT）：8 站中 `bing.com`/`example.com`/`developer.mozilla.org` 正常（`semantic_nodes` 17/35/2152），`docs.rs` 标题为空且 3 次 navigate 均 30s 超时，`baidu.com`/`wikipedia.org`/`news.ycombinator.com`/`demo.guru99.com` 返回 `Error loading page`；`perf_baseline.py` 本次 `navigate p50=680.8ms / p95=30062.6ms`、`semantic.get_tree p50=703.8ms / p95=10697.8ms`。结论：属网络原因，需在空闲网络下复测；详见 `探针清单.md` §3。
+
 ## 5. B18 真实站点流程（公开凭据 / 本地 mock 挑战页）
 
 ```bash
@@ -125,6 +127,8 @@ python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005
 ```
 
 预期：`LOGIN_EXIT=0` / `NEG_EXIT=0` / `LOGOUT_EXIT=0` / `SITE2_EXIT=0` / `CAPTCHA_EXIT=0`；`password_leaked_in_spool: False`；验证码**不自动求解**，按人机共驾协议转人工接管。日志：`/root/g3/{login-flow,login-flow-neg,logout-flow,login-flow-site2,captcha-handoff}.log`。
+
+复跑记录（2026-12-29/30，WSL2 Xvfb）：5 个流程全部 `EXIT=0`（`login_ok: True`、`negative_result: Your password is invalid!`、`logout_ok: True`、`site2_login_ok: True`、`captcha_handoff_ok: True`）。三个 `practicetestautomation.com` 脚本改为等待 `document.readyState === 'complete'` 且 `#username`/`#password`/`#submit` 就绪（最多 150s）后再输入，`logout_flow.py` 的 `request_id` 改为全局唯一计数，避免慢加载与 browserd-mcp 幂等缓存导致的假失败。日志：`/root/g3/{login-flows4.log,logout-flow5.log}`。
 
 ## 6. 证据文件位置
 
