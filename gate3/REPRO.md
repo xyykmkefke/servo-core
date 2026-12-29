@@ -1,0 +1,121 @@
+# Gate 3 · 证据索引与复现命令（`servo-core` 侧，B1–B18）
+
+> 本文件只列**可复现命令**与**预期关键输出**；完整实测记录、原始日志摘录与未覆盖边界见 [`探针清单.md`](探针清单.md)。
+> 环境：WSL2 Ubuntu 24.04（`/root/g3/servo-core` 为仓库同步副本；`/root/g0c/servo` 为 fork；`/root/g0c/target-linux` 为 Servo 构建缓存）；Windows 侧二进制在 `C:/tmp/g0-g1-target/debug/` 与 `C:/tmp/g0-rust/target/debug/`。
+
+## 0. 单元/集成测试（B1–B13）
+
+```bash
+# WSL2（29 个测试全过）
+cd /root/g3/servo-core && cargo test --offline --workspace -j 4
+
+# Windows（Git Bash 下通过 bat 调 vcvars64）
+C:\tmp\servo-test.bat test --offline --workspace -j 2
+```
+
+| 探针 | 测试/命令 | 预期关键输出 |
+| --- | --- | --- |
+| B1 ACL 矩阵 | `bin/browserd-mcp/tests/gate3.rs::acl_matrix_full_adapter` | Human 全方法域允许；Agent 仅白名单会话 + 允许方法；Graph 全拒 |
+| B2 写三元组/幂等/抢占/重试 | `gate3.rs::write_triplet_idempotency_preempt_and_retry` | 缺 `request_id`/过期 `lease_epoch` → `-32003`；同三元组重放返回首次结果；`lease.preempt` 递增 epoch 并清空待执行动作 |
+| B3 出口 PEP 与租约归属 | `gate3.rs::agent_egress_pep_handoff_release_and_lease` | Agent 越域 → `-32007` + `Handoff-Suspended`；`handoff.release` 后恢复 |
+| B4 脱敏 Spool + 真 `bg-cli` | `gate3.rs::spool_export_desensitized_and_status`；`e2e_drive.py` 末尾 `bg-cli ingest/search/stats` | Spool 中 `password=[REDACTED]`；`bg-cli search hunter2` 0 命中、`search 语义树` 命中 |
+| B5 审计日志 | `gate3.rs::acl_matrix_full_adapter`；stdio `audit.tail` | 允许/拒绝均记录 `(actor, method, session_id, outcome, detail)` |
+| B6 内存仲裁/冷驱逐/背压 | `cargo test -p zenith-arbiter` | 超预算触发 `ResourceExhausted` 与 `Cold-Evicted`；`lease.preempt` 幂等 |
+| B7 SHM 违约校验 | `cargo test -p zenith-shm` | 篡改帧被 `rkyv::access` + CRC 拒绝（Linux 真实 `memfd` 双映射） |
+| B8 强杀轮换 + `GAP_MARKER` | `cargo test -p zenith-pool --test gate3_pool` | 强杀后备用 Worker 接管并记录 gap |
+| B9 混沌套件 | `/root/g3/servo-core/target/debug/chaos-suite`（Windows：`C:/tmp/g0-g1-target/debug/chaos-suite.exe`） | 5 场景全 PASS（SHM 违约 / 强杀轮换 / 高内存冷驱逐 / `lease.preempt` 幂等 / Spool CRC 门控） |
+| B10 适配器 ↔ 子进程池 | `gate3.rs::worker_pool_integration` | `session.create` 返回 `worker_id`；`session.evict_cold` 关闭 Worker |
+| B11 语义树脱敏 | `gate3.rs::semantic_tree_is_desensitized` | 节点 `name`/`url` 经 `mask_secrets`，`password=[REDACTED]` |
+| B12 MCP 协议兼容 | `gate3.rs::mcp_protocol_compat` | `initialize` 返回 `serverInfo.name=browserd-mcp`；`tools/list`/`tools/call` 可用 |
+| B13 SHM 帧校验 × 强杀轮换 | `gate3.rs::shm_frame_validation_and_kill_rotate` | 篡改帧 → `-32006` 并轮换 Worker；新 Worker 语义树正常 |
+
+## 1. B14 真实 Servo `WebView`（`gate3/servo-bridge`）
+
+```bash
+# 构建（WSL2）
+cd /root/g3/servo-core/gate3/servo-bridge
+CARGO_TARGET_DIR=/root/g0c/target-linux cargo build --offline \
+  --config 'patch.crates-io.servo.path="/root/g0c/servo/components/servo"' -j 4
+cd /root/g3/servo-core && cargo build --offline --bin browserd-mcp -j 4
+
+# 端到端（单进程 / 多进程）
+cd /root/g3/servo-core/gate3/servo-bridge
+python3 e2e_drive.py
+python3 e2e_drive.py --multiprocess
+
+# 真实键盘事件 + 截图
+python3 key_screenshot_e2e.py
+```
+
+预期关键输出：
+
+- `e2e_drive.py`：`[navigate] -> {"load_status":"Complete","title":"Servo Bridge E2E"}`；`semantic nodes: 19`；`step_action click #btn` 后 `semantic nodes after click: 21; has clicked-by-step-action = True`；`[spool.status] -> {"next_seq":2}`；`--multiprocess` 时 `[servo-bridge] ready (accessibility tree active, multiprocess=true)` 且 `content-process` 子进程拉起。
+- `key_screenshot_e2e.py`：`after Enter submit: Submitted|http://127.0.0.1:8793/submitted.html?q=hello|?q=hello`；`keylog after Ctrl+a: keydown:a+ctrl`；`screenshot: width=800 height=600 bytes=6725 non_blank_pixels=479481 total_pixels=480000 png_magic_ok=True`；`KEY_SCREENSHOT_EXIT=0`。
+- macOS：GitHub Actions `b14-macos-servo-bridge`（`macos-latest` arm64）全绿（run 52451488704：补丁应用 + 构建 + e2e 单进程/多进程；`key_screenshot_e2e.py` 步骤已加入 workflow，由后续 run 验证）。
+- Windows：`C:/tmp/g0-rust/target/debug/servo-bridge.exe` + `C:/tmp/g0-g1-target/debug/browserd-mcp.exe` 实跑单进程与 `--multiprocess`（见 `探针清单.md` §3）。
+
+## 2. B15 `RealContentPool` + `pool-ctl`
+
+```bash
+# WSL2 / Windows 均可（环境变量见探针清单 §3）
+python3 gate3/servo-bridge/real_worker_e2e.py
+```
+
+预期：`rotate` 后 `navigate` 加载目标页、语义树 11 节点、`registered content worker pids after rotate` 含新 PID、`new content worker spawned: True`、`bg-cli ingest events=2 gaps=2`。
+
+## 3. B16 WPT（真实 Servo `servoshell`）
+
+```bash
+export PATH=/root/.local/bin:$PATH
+cd /root/g0c/servo
+# 核心子集（19 测试全过）
+./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 2 \
+  dom/nodes/Node-childNodes.html dom/events/Event-constructors.any.html ...
+# 扩跑（868 测试：825 通过、1 TIMEOUT、36 unexpected subtest）
+./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 2 \
+  --timeout-multiplier 4 dom/events dom/nodes url console hr-time gamepad touch-events storage
+# GamepadEvent 复测（需 gamepad feature 重编 servoshell）
+RUSTUP_TOOLCHAIN=1.99.1-x86_64-unknown-linux-gnu CARGO_TARGET_DIR=/root/g0c/target-linux \
+  cargo build --offline --bin servoshell --no-default-features \
+  --features "bundled,harfrust,js_jit,multiprocess,gamepad" -j 4
+./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --processes 1 \
+  dom/events/Event-timestamp-high-resolution.https.html
+```
+
+预期：GamepadEvent 复测 `TEST_END: Test OK. Subtests passed 1/1. Unexpected 0`（exit 0）；扩跑失败集中在 `/storage/`（Storage Buckets API 未实现）与 `moveBefore-range-iframe-crash.html`（TIMEOUT）。日志：`/root/g3/wpt-expand.log`、`/root/g3/wpt-gamepad-retest.log`。
+
+## 4. B17 站点基线与性能基线
+
+```bash
+cd /root/g3/servo-core/gate3/servo-bridge
+python3 site_baseline.py https://docs.rs https://www.baidu.com https://www.bing.com https://example.com \
+  https://www.wikipedia.org https://developer.mozilla.org/en-US/ https://news.ycombinator.com https://demo.guru99.com/test/login.html
+python3 perf_baseline.py
+```
+
+预期：各站 `load_status=Complete` 并记录 `title`/`semantic_nodes`/登录或挑战标记；性能基线 `navigate p50 244.1ms / p95 6079.1ms`、`semantic.get_tree p50 1700.0ms / p95 6471.9ms`（5 站 × 3 次）。日志：`/root/g3/perf-baseline.log`、`/root/g3/site-baseline-8.log`。
+
+## 5. B18 真实站点流程（公开凭据 / 本地 mock 挑战页）
+
+```bash
+cd /root/g3/servo-core/gate3/servo-bridge
+python3 login_flow.py            # practicetestautomation.com：student / Password123 → Logged In Successfully
+python3 login_flow_negative.py   # 错误密码 → Your password is invalid!（不跳转）
+python3 logout_flow.py           # 登录后点击 Log out → 回到登录页
+python3 login_flow_site2.py      # demo.guru99.com 真实 form POST → Successfully Logged in... + Spool 无明文密码
+python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005 Handoff-Suspended → 人类接管手动完成验证
+```
+
+预期：`LOGIN_EXIT=0` / `NEG_EXIT=0` / `LOGOUT_EXIT=0` / `SITE2_EXIT=0` / `CAPTCHA_EXIT=0`；`password_leaked_in_spool: False`；验证码**不自动求解**，按人机共驾协议转人工接管。日志：`/root/g3/{login-flow,login-flow-neg,logout-flow,login-flow-site2,captcha-handoff}.log`。
+
+## 6. 证据文件位置
+
+| 类型 | 位置 |
+| --- | --- |
+| 探针清单（判据/结果/证据/未覆盖） | `servo-core/gate3/探针清单.md` |
+| 端到端脚本 | `servo-core/gate3/servo-bridge/{e2e_drive,key_screenshot_e2e,login_flow,login_flow_negative,logout_flow,login_flow_site2,captcha_handoff,perf_baseline,site_baseline,real_worker_e2e}.py` |
+| 桥源码 | `servo-core/gate3/servo-bridge/src/main.rs` |
+| 适配器源码 | `servo-core/bin/browserd-mcp/src/{lib.rs,servo_bridge.rs}` |
+| fork 补丁存档 | `servo-core/gate0c/c1b/c1b.patch`、`gate0c/c3/c3.patch`、`gate0c/c4/c4.patch`、`gate0c/c2/c2.patch`、`gate1/g3b/g3b.patch`、`gate3/zenith-content-worker.patch` |
+| CI workflow | `servo-core/.github/workflows/{b14-macos-servo-bridge.yml,linux-tests.yml}` |
+| WSL 日志 | `/root/g3/*.log`（`wpt-expand.log`、`wpt-gamepad-retest.log`、`perf-baseline.log`、`key-screenshot.log`、`site-baseline-8.log`、`login-flow*.log`、`captcha-handoff.log`、`ime-ibus.log`） |
