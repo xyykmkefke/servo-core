@@ -130,6 +130,30 @@ fn g4_desensitization_and_privacy_domains() {
 }
 
 #[test]
+fn mask_secrets_matrix() {
+    let cases = [
+        ("password=hunter2", "hunter2", "password=[REDACTED]"),
+        ("Password: hunter2", "hunter2", "Password: [REDACTED]"),
+        ("token=abc123", "abc123", "token=[REDACTED]"),
+        ("Authorization: Bearer eyJhbGciOi.payload.sig", "eyJhbGciOi", "Bearer [REDACTED]"),
+        ("key sk-TESTSECRET999 end", "TESTSECRET999", "[REDACTED]"),
+        ("card 4111 1111 1111 1111 ok", "4111 1111 1111 1111", "[REDACTED_CARD]"),
+    ];
+    for (input, secret, expected) in cases {
+        let masked = mask_secrets(input);
+        assert!(!masked.contains(secret), "leaked {secret} in {masked}");
+        assert!(masked.contains(expected), "expected {expected} in {masked}");
+    }
+    let plain = "hello world 你好 12345";
+    assert_eq!(mask_secrets(plain), plain);
+    let policy = DesensitizePolicy::with_defaults();
+    assert_eq!(
+        canonical_url("https://example.org/p?utm_campaign=x&session=s1&keep=1#frag", &policy.sensitive_query_params),
+        "https://example.org/p?keep=1"
+    );
+}
+
+#[test]
 fn g3a_session_policy_downpass_and_trusted_input_sealing() {
     use zenith_ipc::{TrustedInputValue, SessionPolicy};
     let agent = SessionPolicy::agent_restricted(
