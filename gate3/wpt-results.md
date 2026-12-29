@@ -36,7 +36,8 @@
 | css-writing-modes | `css/css-writing-modes` | 1272 | 1272 | 0 | `/root/g3/wpt-css-writing-modes.log` | 80.3s，全过（`EXIT=0`） |
 | css-ui | `css/css-ui` | 1089 | 1089 | 0 | `/root/g3/wpt-css-ui.log` | 241.8s，全过（`EXIT=0`） |
 | css-transforms | `css/css-transforms` | 937 | 937 | 0 | `/root/g3/wpt-css-transforms.log` | 571.0s，全过（`EXIT=0`） |
-| css-rest | `css/` 其余目录（batch4，约 2.2 万文件） | 进行中 | — | — | `/root/g3/wpt-css4-*.log` | 进行中 |
+| css-rest | `css/` 其余 72 个目录（`CSS2`、`compositing`、`css-align` … `reference`，batch4） | 20910 | 16765 | 40 个目录 `EXIT=0`；失败集中在 `css-view-transitions`（30/558）、`css-typed-om`（13/412）、`css-highlight-api`（15/141）、`css-anchor-position`（82/555）、`css-contain`（266/605）、`css-counter-styles`（68/272）、`css-layout-api`（19/154）、`motion`（17/158）、`css-multicol`（317/727）、`css-ruby`（74/182）、`css-scroll-snap`（46/227）、`css-scroll-anchoring`（28/86）、`css-viewport`（41/155）、`css-masking`（348/598）、`css-break`（1129/1315）、`CSS2`（6352/6353） | `/root/g3/wpt-css4-*.log`（逐目录） | 72 个目录共 20910 测试、16765 as expected（80%）；`EXIT=0` 的 40 个目录：`css-align`、`css-animations`、`css-color-hdr`、`css-content`、`css-device-adapt`、`css-easing`、`css-env`、`css-font-loading`、`css-forms`、`css-gaps`、`css-image-animation`、`css-images`、`css-link-params`、`css-lists`、`css-logical`、`css-motion-path`、`css-navigation`、`css-nesting`、`css-paint-api`、`css-painting`、`css-position`、`css-properties-values-api`、`css-pseudo`、`css-shadow`、`css-style-attr`、`css-syntax`、`css-tables`、`css-transitions`、`css-values`、`css-will-change`、`css-zoom`、`cssom`、`cssom-view`、`fetching`、`fill-stroke`、`filter-effects`、`geometry`、`mediaqueries`、`printing`、`reference` |
+| css-total | `css/` 全部 86 个目录（14 代表 + 72 batch4） | 35148 | 30925 | 见上 | `/root/g3/wpt-css*.log` | 合计 35148 测试、30925 as expected（88%）；49 个目录 `EXIT=0` |
 
 ## 失败归因（初步）
 
@@ -61,3 +62,14 @@
 | CSS 文本排版差异 | `css-text/line-break/*-hyphens-001`、`word-break/*`、`white-space-intrinsic-size-023`、`hanging-punctuation-inline-001` | 断行/词内换行/固有尺寸排版与参考实现差异（部分 `PASS [expected FAIL]` 为 WPT 预期偏保守） |
 | Web Animations 未支持 | `css-sizing/contain-intrinsic-size/*`（26 unexpected subtest） | `Web Animations should be supported` / `'from' value should be supported` 断言失败 |
 | 视频栈缺失（CSS） | `css-overflow/overflow-video.html`、`overflow-video-hidden.html`（TIMEOUT） | 同媒体栈缺失 |
+| View Transitions 未实现 | `css-view-transitions/*`（30/558） | Servo 未实现 View Transitions API |
+| CSS Typed OM 未实现 | `css-typed-om/*`（13/412） | `CSSStyleValue`/`CSSUnitValue` 等 Typed OM 接口未实现 |
+| CSS Highlight API 未实现 | `css-highlight-api/*`（15/141） | `CSS.highlights`/`Highlight` 未实现 |
+| Anchor positioning 未实现 | `css-anchor-position/*`（82/555） | `anchor-name`/`position-anchor` 等未实现 |
+| Container queries 部分未实现 | `css-contain/*`（266/605） | `container-type`/`@container` 相关子测试失败 |
+| Counter styles 部分未实现 | `css-counter-styles/*`（68/272） | 自定义 `@counter-style` 子测试失败 |
+| CSS Layout API 未实现 | `css-layout-api/*`（19/154） | `layout()` worklet 未实现 |
+| Motion path 部分未实现 | `motion/*`（17/158） | `offset-path` 相关子测试失败 |
+| Multicol / Ruby / Scroll snap / Scroll anchoring / Scrollbars / Viewport | `css-multicol`（317/727）、`css-ruby`（74/182）、`css-scroll-snap`（46/227）、`css-scroll-anchoring`（28/86）、`css-scrollbars`（19/57）、`css-viewport`（41/155） | 分栏/注音/滚动对齐与锚定/滚动条/视口单位子测试差异 |
+| Masking / Break | `css-masking`（348/598）、`css-break`（1129/1315） | SVG mask/clip 引用与分页/分栏断点差异 |
+| Exclusions / Parser API | `css-exclusions`（0/12）、`css-parser-api`（0/1） | 已废弃/未实现规范 |
