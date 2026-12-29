@@ -45,12 +45,16 @@ python3 e2e_drive.py --multiprocess
 
 # 真实键盘事件 + 截图
 python3 key_screenshot_e2e.py
+
+# 真实鼠标/滚轮/历史导航
+python3 interaction_e2e.py
 ```
 
 预期关键输出：
 
 - `e2e_drive.py`：`[navigate] -> {"load_status":"Complete","title":"Servo Bridge E2E"}`；`semantic nodes: 19`；`step_action click #btn` 后 `semantic nodes after click: 21; has clicked-by-step-action = True`；`[spool.status] -> {"next_seq":2}`；`--multiprocess` 时 `[servo-bridge] ready (accessibility tree active, multiprocess=true)` 且 `content-process` 子进程拉起。
 - `key_screenshot_e2e.py`：`after Enter submit: Submitted|http://127.0.0.1:8793/submitted.html?q=hello|?q=hello`；`keylog after Ctrl+a: keydown:a+ctrl`；`screenshot: width=800 height=600 bytes=6725 non_blank_pixels=479481 total_pixels=480000 png_magic_ok=True`；`KEY_SCREENSHOT_EXIT=0`。
+- `interaction_e2e.py`：`after click_at: real-click`；`after hover: hovered`；`after wheel: scrollY=600`；`back: Page B -> Page A`；`forward: Page B`；`after reload: window.__marker=undefined`；`INTERACTION_EXIT=0`。
 - macOS：GitHub Actions `b14-macos-servo-bridge`（`macos-latest` arm64）全绿（run 52451488704：补丁应用 + 构建 + e2e 单进程/多进程；`key_screenshot_e2e.py` 步骤已加入 workflow，由后续 run 验证）。
 - Windows：`C:/tmp/g0-rust/target/debug/servo-bridge.exe` + `C:/tmp/g0-g1-target/debug/browserd-mcp.exe` 实跑单进程与 `--multiprocess`（见 `探针清单.md` §3）。
 
@@ -113,7 +117,7 @@ python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005
 | 类型 | 位置 |
 | --- | --- |
 | 探针清单（判据/结果/证据/未覆盖） | `servo-core/gate3/探针清单.md` |
-| 端到端脚本 | `servo-core/gate3/servo-bridge/{e2e_drive,key_screenshot_e2e,login_flow,login_flow_negative,logout_flow,login_flow_site2,captcha_handoff,perf_baseline,site_baseline,real_worker_e2e}.py` |
+| 端到端脚本 | `servo-core/gate3/servo-bridge/{e2e_drive,key_screenshot_e2e,interaction_e2e,login_flow,login_flow_negative,logout_flow,login_flow_site2,captcha_handoff,perf_baseline,site_baseline,real_worker_e2e}.py` |
 | 桥源码 | `servo-core/gate3/servo-bridge/src/main.rs` |
 | 适配器源码 | `servo-core/bin/browserd-mcp/src/{lib.rs,servo_bridge.rs}` |
 | fork 补丁存档 | `servo-core/gate0c/c1b/c1b.patch`、`gate0c/c3/c3.patch`、`gate0c/c4/c4.patch`、`gate0c/c2/c2.patch`、`gate1/g3b/g3b.patch`、`gate3/zenith-content-worker.patch` |

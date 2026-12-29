@@ -9,7 +9,9 @@
 //!   - `{"id":4,"method":"wait","ms":500}` → `{ok, waited_ms}`
 //!   - `{"id":5,"method":"key","key":"Enter","modifiers":"Control"}` → `{ok, key, modifiers}`
 //!   - `{"id":6,"method":"screenshot"}` → `{ok, width, height, bytes, non_blank_pixels, png_base64}`
-//!   - `{"id":7,"method":"ping"}` / `{"id":8,"method":"shutdown"}`
+//!   - `{"id":7,"method":"history","direction":"back|forward|reload","amount":1}` → `{ok, url, title, load_status}`
+//!   - `{"id":8,"method":"mouse","kind":"move|click|wheel","x":80,"y":40,"button":"left","delta_y":-600}` → `{ok, kind, x, y}`
+//!   - `{"id":9,"method":"ping"}` / `{"id":10,"method":"shutdown"}`
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -23,8 +25,10 @@ use dpi::PhysicalSize;
 use euclid::Scale;
 use gleam::gl;
 use servo::{
-    Code, InputEvent, Key, KeyboardEvent, KeyState, Location, Modifiers, NamedKey,
-    RenderingContext, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate,
+    Code, DevicePoint, InputEvent, Key, KeyboardEvent, KeyState, Location, Modifiers,
+    MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, RenderingContext,
+    ServoBuilder, WebView, WebViewBuilder, WebViewDelegate, WebViewPoint, WheelDelta, WheelEvent,
+    WheelMode,
 };
 use surfman::{
     Connection, ContextAttributeFlags, ContextAttributes, GLApi, GLVersion, SurfaceAccess,
@@ -568,6 +572,127 @@ fn handle_screenshot(
     })
 }
 
+fn spin_for(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    ms: u64,
+) {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(ms) {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn handle_history(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let direction = req.get("direction").and_then(|d| d.as_str()).unwrap_or("back");
+    let amount = req.get("amount").and_then(|a| a.as_u64()).unwrap_or(1).max(1) as usize;
+    delegate.complete.set(false);
+    match direction {
+        "back" => {
+            webview.go_back(amount);
+        },
+        "forward" => {
+            webview.go_forward(amount);
+        },
+        "reload" => {
+            webview.reload();
+        },
+        other => {
+            return serde_json::json!({ "id": id, "ok": false, "error": format!("unknown direction: {other}") });
+        },
+    }
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(15)
+        && !(delegate.complete.get() && delegate.frames.get() >= 2)
+    {
+        spin(servo, webview, context, delegate);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    spin_for(servo, webview, context, delegate, 150);
+    let title = webview.page_title().unwrap_or_default();
+    let url = webview.url().map(|u| u.to_string()).unwrap_or_default();
+    let status = format!("{:?}", webview.load_status());
+    serde_json::json!({
+        "id": id,
+        "ok": true,
+        "direction": direction,
+        "url": url,
+        "title": title,
+        "load_status": status,
+    })
+}
+
+fn handle_mouse(
+    servo: &servo::Servo,
+    webview: &WebView,
+    context: &Rc<HeadlessTileContext>,
+    delegate: &Rc<BridgeDelegate>,
+    req: &serde_json::Value,
+    id: &serde_json::Value,
+) -> serde_json::Value {
+    let kind = req.get("kind").and_then(|k| k.as_str()).unwrap_or("click");
+    let x = req.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let y = req.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let point = WebViewPoint::Device(DevicePoint::new(x, y));
+    match kind {
+        "move" => {
+            webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(point)));
+            spin_for(servo, webview, context, delegate, 120);
+        },
+        "click" => {
+            let button = match req.get("button").and_then(|b| b.as_str()).unwrap_or("left") {
+                "right" => MouseButton::Secondary,
+                "middle" => MouseButton::Auxiliary,
+                _ => MouseButton::Primary,
+            };
+            webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(point)));
+            spin_for(servo, webview, context, delegate, 60);
+            webview.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+                MouseButtonAction::Down,
+                button,
+                point,
+            )));
+            spin_for(servo, webview, context, delegate, 60);
+            webview.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+                MouseButtonAction::Up,
+                button,
+                point,
+            )));
+            spin_for(servo, webview, context, delegate, 200);
+        },
+        "wheel" => {
+            let delta_y = req.get("delta_y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let delta_x = req.get("delta_x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let delta = WheelDelta {
+                x: delta_x,
+                y: delta_y,
+                z: 0.0,
+                mode: WheelMode::DeltaPixel,
+            };
+            webview.notify_input_event(InputEvent::Wheel(WheelEvent::new(
+                delta,
+                point,
+                Modifiers::empty(),
+            )));
+            spin_for(servo, webview, context, delegate, 250);
+        },
+        other => {
+            return serde_json::json!({ "id": id, "ok": false, "error": format!("unknown mouse kind: {other}") });
+        },
+    }
+    serde_json::json!({ "id": id, "ok": true, "kind": kind, "x": x, "y": y })
+}
+
 fn main() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
@@ -677,6 +802,8 @@ fn main() {
             "evaluate" => handle_evaluate(&servo, &webview, &context, &delegate, &req, &id),
             "key" => handle_key(&servo, &webview, &context, &delegate, &req, &id),
             "screenshot" => handle_screenshot(&servo, &webview, &context, &delegate, &id),
+            "history" => handle_history(&servo, &webview, &context, &delegate, &req, &id),
+            "mouse" => handle_mouse(&servo, &webview, &context, &delegate, &req, &id),
             "wait" => {
                 let ms = req
                     .get("ms")

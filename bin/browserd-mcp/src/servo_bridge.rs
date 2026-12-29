@@ -101,6 +101,14 @@ impl ServoBridge {
     pub fn screenshot(&mut self) -> Result<Value, String> {
         self.request("screenshot", json!({}))
     }
+
+    pub fn history(&mut self, direction: &str, amount: u64) -> Result<Value, String> {
+        self.request("history", json!({ "direction": direction, "amount": amount }))
+    }
+
+    pub fn mouse(&mut self, params: Value) -> Result<Value, String> {
+        self.request("mouse", params)
+    }
 }
 
 impl Drop for ServoBridge {

@@ -19,6 +19,10 @@
   注入真实按下/抬起键盘事件（支持表单回车提交与快捷键）；
 - `session.screenshot`（Human-only）：调用桥的 `screenshot` 方法，经 `WebView::take_screenshot` 回读真实渲染帧，
   用 `png` 编码并 base64 返回（`width`/`height`/`bytes`/`non_blank_pixels`/`total_pixels`/`png_base64`）；
+- 真实鼠标/滚轮/历史导航：`step_action` 的 `click_at`（`target` 为 `"x,y"`，`text` 可选 `left`/`right`/`middle`）、
+  `hover`（`target` 为 `"x,y"`）、`wheel`（`target` 为 `"x,y"`，`text` 为 `delta_y`，负值向下滚动）调用桥的 `mouse` 方法，
+  经 `notify_input_event(InputEvent::MouseMove/MouseButton/Wheel)` 注入真实输入事件；`back`/`forward`/`reload`
+  调用桥的 `history` 方法（`WebView::go_back/go_forward/reload`）并等待加载完成；
 - 挑战检测：Agent-Owned 会话 `navigate` 到含挑战标记（`captcha`/`verify you are human`/`人机验证`/`验证码` 等）的页面时，
   `browserd-mcp` 自动把会话挂起为 `Handoff-Suspended`（`-32005`），等待人类 `handoff.release` 接管；不自动求解验证码；
 - `semantic.get_tree`：从 AccessKit `TreeUpdate` 现算无障碍树（`node_id/role/name/value/bounds`），
@@ -42,7 +46,11 @@
   → {"id":5,"ok":true,"key":"Enter","modifiers":8}
 {"id":6,"method":"screenshot"}
   → {"id":6,"ok":true,"width":800,"height":600,"bytes":6725,"non_blank_pixels":479481,"total_pixels":480000,"png_base64":"iVBORw0KGgo..."}
-{"id":7,"method":"ping"} / {"id":8,"method":"shutdown"}
+{"id":7,"method":"history","direction":"back","amount":1}
+  → {"id":7,"ok":true,"direction":"back","url":"...","title":"...","load_status":"Complete"}
+{"id":8,"method":"mouse","kind":"click","x":80,"y":40,"button":"left"}
+  → {"id":8,"ok":true,"kind":"click","x":80.0,"y":40.0}
+{"id":9,"method":"ping"} / {"id":10,"method":"shutdown"}
 ```
 
 ## 构建（WSL2）
@@ -83,6 +91,7 @@ python3 logout_flow.py           # 登录后点击 Log out → 回到登录页
 python3 login_flow_site2.py      # demo.guru99.com 真实 form POST → Successfully Logged in... + Spool 无明文密码
 python3 captcha_handoff.py       # 本地 mock 挑战页 → Agent 会话 -32005 Handoff-Suspended → 人类接管手动完成验证
 python3 key_screenshot_e2e.py    # 真实键盘事件（type + Enter 表单提交、Ctrl+a 修饰键）与 session.screenshot PNG 回读
+python3 interaction_e2e.py       # 真实鼠标点击/悬停/滚轮 + back/forward/reload 历史导航
 python3 perf_baseline.py         # navigate / semantic.get_tree 延迟基线（5 站 × 3 次）
 ```
 

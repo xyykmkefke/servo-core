@@ -793,6 +793,49 @@ impl Adapter {
                     "result": resp.get("key").cloned().unwrap_or(Value::Null),
                 }));
             }
+            if matches!(action.as_str(), "back" | "forward" | "reload") {
+                let resp = bridge
+                    .history(&action, 1)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge history failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("url").cloned().unwrap_or(Value::Null),
+                    "title": resp.get("title").cloned().unwrap_or(Value::Null),
+                    "load_status": resp.get("load_status").cloned().unwrap_or(Value::Null),
+                }));
+            }
+            if matches!(action.as_str(), "hover" | "click_at" | "wheel") {
+                let (x, y) = parse_coords(target.as_deref().unwrap_or("0,0"));
+                let kind = match action.as_str() {
+                    "hover" => "move",
+                    "click_at" => "click",
+                    _ => "wheel",
+                };
+                let mut params = json!({ "kind": kind, "x": x, "y": y });
+                if action == "click_at" {
+                    if let Some(b) = text.as_deref() {
+                        params["button"] = json!(b);
+                    }
+                }
+                if action == "wheel" {
+                    if let Some(t) = text.as_deref() {
+                        if let Ok(dy) = t.parse::<f64>() {
+                            params["delta_y"] = json!(dy);
+                        }
+                    }
+                }
+                let resp = bridge
+                    .mouse(params)
+                    .map_err(|e| (ERR_SERVO_BRIDGE, format!("servo bridge mouse failed: {e}")))?;
+                return Ok(json!({
+                    "ok": true,
+                    "action": action,
+                    "lease_epoch": self.cp.lease_epoch,
+                    "result": resp.get("kind").cloned().unwrap_or(Value::Null),
+                }));
+            }
             let js = action_script(&action, target.as_deref(), text.as_deref(), script.as_deref());
             let resp = bridge
                 .evaluate(&js)
@@ -1093,6 +1136,14 @@ impl Adapter {
     }
 }
 
+/// 解析 `"x,y"` 坐标字符串（用于 `hover` / `click_at` / `wheel` 动作）。
+fn parse_coords(s: &str) -> (f64, f64) {
+    let mut parts = s.split(',');
+    let x = parts.next().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+    let y = parts.next().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+    (x, y)
+}
+
 /// MCP `tools/list` 暴露的控制面工具（与 ACL 方法域一一对应）。
 /// 把控制面 step_action 翻译为在真实 WebView 中执行的 JS。
 fn action_script(action: &str, target: Option<&str>, text: Option<&str>, script: Option<&str>) -> String {
@@ -1148,7 +1199,7 @@ fn mcp_tools() -> Vec<Value> {
                    "title": {"type": "string"}, "text": {"type": "string"},
                    "lease_epoch": {"type": "integer"}, "request_id": {"type": "string"}},
                    "required": ["session_id", "url", "lease_epoch", "request_id"]}}),
-        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/key/press/evaluate)",
+        json!({"name": "step_action", "description": "Submit an action (click/type/scroll/wait/key/press/back/forward/reload/hover/click_at/wheel/evaluate)",
                "inputSchema": {"type": "object", "properties": {
                    "session_id": {"type": "string"}, "action": {"type": "string"},
                    "target": {"type": "string"}, "text": {"type": "string"},
