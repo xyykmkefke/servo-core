@@ -1,0 +1,10 @@
+NOTICE
+
+本仓库自有代码（`crates/`、`bin/`、`tools/`、`gate*/servo-bridge`）以 MIT 许可发布（见 LICENSE）。
+
+`fork/`、`gate0a/`、`gate0b/`、`gate0c/`、`gate1/`、`gate3/` 中的补丁文件（`*.patch`）派生自
+Servo（https://github.com/servo/servo，MPL-2.0，https://www.mozilla.org/MPL/2.0/）及其依赖
+mozjs / surfman（MPL-2.0）；这些补丁仅适用于对应 MPL-2.0 源码，按 MPL-2.0 处理。
+
+第三方依赖（`Cargo.toml` / `Cargo.lock`）各自保留其原有许可证：Servo / mozjs / surfman 为
+MPL-2.0，`jieba-rs` 为 MIT，SQLite 为 public domain。
