@@ -1,0 +1,35 @@
+name: linux-tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "bin/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/linux-tests.yml"
+  pull_request:
+    paths:
+      - "crates/**"
+      - "bin/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo test --workspace
+        run: cargo test --workspace --locked
+
+      - name: chaos-suite (5 scenarios)
+        run: |
+          cargo build --bin chaos-suite --bin mock-worker --locked
+          ./target/debug/chaos-suite
