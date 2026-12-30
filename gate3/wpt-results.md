@@ -111,7 +111,9 @@
 | top3-credential-management | `credential-management/` | 16 | 16 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-credential-management.log` | 全过（`EXIT=0`） |
 | top3-webdriver | `webdriver/` | 699 | 251 | 447 项子测试差异 + 1 TIMEOUT（WebDriver/BiDi 部分实现） | `/root/g3/wpt-top3-webdriver.log` | 447 项子测试差异 + 1 TIMEOUT（WebDriver/BiDi 部分实现） |
 | top4-webgl | `webgl/` | 29 | 2 | 27 项失败（WebGL 未实现/软件渲染缺失） | `/root/g3/wpt-top4-webgl.log` | 27 项失败（WebGL 未实现/软件渲染缺失） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 66850 | 58374 | 见各目录 | `/root/g3/wpt-*.log` | 合计 66850 测试、58374 as expected（87.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| top4-webcodecs | `webcodecs/` | 364 | 5 | 359 项失败（WebCodecs 未实现/部分） | `/root/g3/wpt-top4-webcodecs.log` | 359 项失败（WebCodecs 未实现/部分） |
+| top4-webauthn | `webauthn/` | 56 | 47 | 9 项差异 | `/root/g3/wpt-top4-webauthn.log` | 9 项差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 67270 | 58426 | 见各目录 | `/root/g3/wpt-*.log` | 合计 67270 测试、58426 as expected（86.9%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
