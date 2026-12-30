@@ -100,7 +100,18 @@ RUSTUP_TOOLCHAIN=1.99.1-x86_64-unknown-linux-gnu CARGO_TARGET_DIR=/root/g0c/targ
   --features "bundled,harfrust,js_jit,multiprocess,gamepad" -j 4
 ```
 
-预期：全量 `dom/` `Ran 865 tests … 863 ran as expected`；`html/semantics` `3031 ran as expected`（媒体栈缺失导致 150 CRASH / 18 TIMEOUT）；`html/canvas` `4078 ran as expected`；各目录汇总表见 [`wpt-results.md`](wpt-results.md)。日志：`/root/g3/wpt-*.log`（镜像 `D:/capy-build/wpt-logs/`）。
+预期：全量 `dom/` `Ran 865 tests … 863 ran as expected`；`html/semantics` `3031 ran as expected`（媒体栈缺失导致 150 CRASH / 18 TIMEOUT）；`html/canvas` `4078 ran as expected`；`html/browsers` 841（833 as expected）；`html/` 小目录 614（358 as expected + 91 skipped）；`js-misc` 合集 4995（4647 as expected，WebCryptoAPI `crypto.subtle is undefined`）；`css/` 全量 86 目录 35148（30925 as expected，88%，49 个目录 `EXIT=0`）。各目录汇总表与失败归因见 [`wpt-results.md`](wpt-results.md)。日志：`/root/g3/wpt-*.log`（镜像 `D:/capy-build/wpt-logs/`）。
+
+`css/` 全量复跑（逐目录单独日志）：
+
+```bash
+cd /root/g0c/servo
+for d in tests/wpt/tests/css/*/; do
+  name=$(basename "$d")
+  ./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update \
+    --processes 4 --timeout-multiplier 4 "css/$name/" > /root/g3/wpt-css4-$name.log 2>&1
+done
+```
 
 ## 4. B17 站点基线与性能基线
 
