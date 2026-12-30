@@ -168,7 +168,101 @@
 | top4-visual-viewport | `visual-viewport/` | 21 | 21 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-visual-viewport.log` | 全过（`EXIT=0`） |
 | top4-window-management | `window-management/` | 5 | 4 | 1 项差异 | `/root/g3/wpt-top4-window-management.log` | 1 项差异 |
 | top4-xml | `xml/` | 33 | 18 | 15 项差异 | `/root/g3/wpt-top4-xml.log` | 15 项差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-8） | 69326 | 59129 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69326 测试、59129 as expected（85.3%）；batch6 全部 23 个目录完成；batch7 全部完成（`/root/g3/wpt-batch7.done`）；batch8（剩余顶层目录，61 个目录）全部完成（`/root/g3/wpt-batch8.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| top5-FileAPI | `FileAPI/` | 116 | 116 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-FileAPI.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-IndexedDB | `IndexedDB/` | 820 | 818 | 2 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-IndexedDB.log` | 2 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-accelerometer | `accelerometer/` | 12 | 2 | 10 项差异（`EXIT=1`） | `/root/g3/wpt-top5-accelerometer.log` | 10 项差异（`EXIT=1`） |
+| top5-ambient-light | `ambient-light/` | 10 | 2 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-ambient-light.log` | 8 项差异（`EXIT=1`） |
+| top5-apng | `apng/` | 2 | 2 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-apng.log` | 全过（`EXIT=0`） |
+| top5-appmanifest | `appmanifest/` | 0 | 0 | 无测试（Unable to find any tests） | `/root/g3/wpt-top5-appmanifest.log` | 无测试（Unable to find any tests） |
+| top5-audio-output | `audio-output/` | 10 | 6 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-audio-output.log` | 4 项差异（`EXIT=1`） |
+| top5-audio-session | `audio-session/` | 3 | 0 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-audio-session.log` | 3 项差异（`EXIT=1`） |
+| top5-autoplay-policy-detection | `autoplay-policy-detection/` | 3 | 0 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-autoplay-policy-detection.log` | 3 项差异（`EXIT=1`） |
+| top5-avif | `avif/` | 2 | 0 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-avif.log` | 2 项差异（`EXIT=1`） |
+| top5-badging | `badging/` | 8 | 0 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-badging.log` | 8 项差异（`EXIT=1`） |
+| top5-bluetooth | `bluetooth/` | 158 | 154 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-bluetooth.log` | 4 项差异（`EXIT=1`） |
+| top5-captured-mouse-events | `captured-mouse-events/` | 4 | 0 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-captured-mouse-events.log` | 4 项差异（`EXIT=1`） |
+| top5-clear-site-data | `clear-site-data/` | 15 | 3 | 12 项差异（`EXIT=1`） | `/root/g3/wpt-top5-clear-site-data.log` | 12 项差异（`EXIT=1`） |
+| top5-close-watcher | `close-watcher/` | 70 | 70 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-close-watcher.log` | 全过（`EXIT=0`） |
+| top5-compute-pressure | `compute-pressure/` | 45 | 0 | 45 项差异（`EXIT=1`） | `/root/g3/wpt-top5-compute-pressure.log` | 45 项差异（`EXIT=1`） |
+| top5-console | `console/` | 19 | 19 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-console.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-contacts | `contacts/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-contacts.log` | 1 项差异（`EXIT=1`） |
+| top5-container-timing | `container-timing/` | 51 | 51 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-container-timing.log` | 全过（`EXIT=0`） |
+| top5-cors | `cors/` | 27 | 27 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-cors.log` | 全过（`EXIT=0`） |
+| top5-density-size-correction | `density-size-correction/` | 22 | 7 | 15 项差异（`EXIT=1`） | `/root/g3/wpt-top5-density-size-correction.log` | 15 项差异（`EXIT=1`） |
+| top5-device-bound-session-credentials | `device-bound-session-credentials/` | 34 | 1 | 33 项差异（`EXIT=1`） | `/root/g3/wpt-top5-device-bound-session-credentials.log` | 33 项差异（`EXIT=1`） |
+| top5-device-posture | `device-posture/` | 5 | 4 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-device-posture.log` | 1 项差异（`EXIT=1`） |
+| top5-digital-credentials | `digital-credentials/` | 32 | 4 | 28 项差异（`EXIT=1`） | `/root/g3/wpt-top5-digital-credentials.log` | 28 项差异（`EXIT=1`） |
+| top5-direct-sockets | `direct-sockets/` | 4 | 0 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-direct-sockets.log` | 4 项差异（`EXIT=1`） |
+| top5-document-picture-in-picture | `document-picture-in-picture/` | 22 | 11 | 11 项差异（`EXIT=1`） | `/root/g3/wpt-top5-document-picture-in-picture.log` | 11 项差异（`EXIT=1`） |
+| top5-ecmascript | `ecmascript/` | 2 | 2 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-ecmascript.log` | 全过（`EXIT=0`） |
+| top5-encoding | `encoding/` | 1349 | 1349 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-encoding.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-entries-api | `entries-api/` | 6 | 6 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-entries-api.log` | 全过（`EXIT=0`） |
+| top5-eyedropper | `eyedropper/` | 2 | 1 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-eyedropper.log` | 1 项差异（`EXIT=1`） |
+| top5-fenced-frame | `fenced-frame/` | 9 | 6 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-fenced-frame.log` | 3 项差异（`EXIT=1`） |
+| top5-fs | `fs/` | 103 | 0 | 103 项差异（`EXIT=1`） | `/root/g3/wpt-top5-fs.log` | 103 项差异（`EXIT=1`） |
+| top5-generic-sensor | `generic-sensor/` | 3 | 1 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-generic-sensor.log` | 2 项差异（`EXIT=1`） |
+| top5-geolocation-sensor | `geolocation-sensor/` | 1 | 1 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-geolocation-sensor.log` | 全过（`EXIT=0`） |
+| top5-gif | `gif/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-gif.log` | 1 项差异（`EXIT=1`） |
+| top5-gpc | `gpc/` | 7 | 0 | 7 项差异（`EXIT=1`） | `/root/g3/wpt-top5-gpc.log` | 7 项差异（`EXIT=1`） |
+| top5-gyroscope | `gyroscope/` | 10 | 2 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-gyroscope.log` | 8 项差异（`EXIT=1`） |
+| top5-hr-time | `hr-time/` | 22 | 22 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-hr-time.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-hsts | `hsts/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-hsts.log` | 1 项差异（`EXIT=1`） |
+| top5-idle-detection | `idle-detection/` | 12 | 7 | 5 项差异（`EXIT=1`） | `/root/g3/wpt-top5-idle-detection.log` | 5 项差异（`EXIT=1`） |
+| top5-input-device-capabilities | `input-device-capabilities/` | 3 | 0 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-input-device-capabilities.log` | 3 项差异（`EXIT=1`） |
+| top5-intersection-observer | `intersection-observer/` | 166 | 165 | 1 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-intersection-observer.log` | 1 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-is-input-pending | `is-input-pending/` | 12 | 11 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-is-input-pending.log` | 1 项差异（`EXIT=1`） |
+| top5-jpegxl | `jpegxl/` | 65 | 3 | 62 项差异（`EXIT=1`） | `/root/g3/wpt-top5-jpegxl.log` | 62 项差异（`EXIT=1`） |
+| top5-js | `js/` | 35 | 35 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-js.log` | 全过（`EXIT=0`） |
+| top5-keyboard-map | `keyboard-map/` | 8 | 0 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-keyboard-map.log` | 8 项差异（`EXIT=1`） |
+| top5-long-animation-frame | `long-animation-frame/` | 54 | 0 | 54 项差异（`EXIT=1`） | `/root/g3/wpt-top5-long-animation-frame.log` | 54 项差异（`EXIT=1`） |
+| top5-magnetometer | `magnetometer/` | 10 | 2 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-magnetometer.log` | 8 项差异（`EXIT=1`） |
+| top5-measure-memory | `measure-memory/` | 16 | 0 | 16 项差异（`EXIT=1`） | `/root/g3/wpt-top5-measure-memory.log` | 16 项差异（`EXIT=1`） |
+| top5-mediacapture-extensions | `mediacapture-extensions/` | 13 | 2 | 11 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-extensions.log` | 11 项差异（`EXIT=1`） |
+| top5-mediacapture-fromelement | `mediacapture-fromelement/` | 12 | 1 | 11 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-fromelement.log` | 11 项差异（`EXIT=1`） |
+| top5-mediacapture-image | `mediacapture-image/` | 24 | 9 | 15 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-image.log` | 15 项差异（`EXIT=1`） |
+| top5-mediacapture-insertable-streams | `mediacapture-insertable-streams/` | 20 | 5 | 15 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-insertable-streams.log` | 15 项差异（`EXIT=1`） |
+| top5-mediacapture-record | `mediacapture-record/` | 120 | 59 | 61 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-record.log` | 61 项差异（`EXIT=1`） |
+| top5-mediacapture-region | `mediacapture-region/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mediacapture-region.log` | 1 项差异（`EXIT=1`） |
+| top5-merchant-validation | `merchant-validation/` | 4 | 1 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-merchant-validation.log` | 3 项差异（`EXIT=1`） |
+| top5-mst-content-hint | `mst-content-hint/` | 4 | 0 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-mst-content-hint.log` | 4 项差异（`EXIT=1`） |
+| top5-nav-tracking-mitigations | `nav-tracking-mitigations/` | 2 | 0 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-nav-tracking-mitigations.log` | 2 项差异（`EXIT=1`） |
+| top5-orientation-sensor | `orientation-sensor/` | 16 | 3 | 13 项差异（`EXIT=1`） | `/root/g3/wpt-top5-orientation-sensor.log` | 13 项差异（`EXIT=1`） |
+| top5-payment-method-basic-card | `payment-method-basic-card/` | 4 | 0 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-payment-method-basic-card.log` | 4 项差异（`EXIT=1`） |
+| top5-payment-method-id | `payment-method-id/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-payment-method-id.log` | 1 项差异（`EXIT=1`） |
+| top5-png | `png/` | 65 | 65 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-png.log` | 全过（`EXIT=0`） |
+| top5-pointerevents | `pointerevents/` | 263 | 262 | 1 项差异（日志无 EXIT 行）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-pointerevents.log` | 1 项差异（日志无 EXIT 行）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-proximity | `proximity/` | 4 | 1 | 3 项差异（`EXIT=1`） | `/root/g3/wpt-top5-proximity.log` | 3 项差异（`EXIT=1`） |
+| top5-remote-playback | `remote-playback/` | 9 | 0 | 9 项差异（`EXIT=1`） | `/root/g3/wpt-top5-remote-playback.log` | 9 项差异（`EXIT=1`） |
+| top5-reporting | `reporting/` | 34 | 34 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-reporting.log` | 全过（`EXIT=0`） |
+| top5-resize-observer | `resize-observer/` | 41 | 41 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-resize-observer.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-sanitizer-api | `sanitizer-api/` | 51 | 49 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-sanitizer-api.log` | 2 项差异（`EXIT=1`） |
+| top5-scroll-to-text-fragment | `scroll-to-text-fragment/` | 39 | 11 | 28 项差异（`EXIT=1`） | `/root/g3/wpt-top5-scroll-to-text-fragment.log` | 28 项差异（`EXIT=1`） |
+| top5-secure-payment-confirmation | `secure-payment-confirmation/` | 20 | 18 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-secure-payment-confirmation.log` | 2 项差异（`EXIT=1`） |
+| top5-selection | `selection/` | 233 | 233 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-selection.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-shape-detection | `shape-detection/` | 28 | 0 | 28 项差异（`EXIT=1`） | `/root/g3/wpt-top5-shape-detection.log` | 28 项差异（`EXIT=1`） |
+| top5-signed-exchange | `signed-exchange/` | 60 | 5 | 55 项差异（`EXIT=1`） | `/root/g3/wpt-top5-signed-exchange.log` | 55 项差异（`EXIT=1`） |
+| top5-soft-navigation-heuristics | `soft-navigation-heuristics/` | 96 | 59 | 37 项差异（日志无 EXIT 行） | `/root/g3/wpt-top5-soft-navigation-heuristics.log` | 37 项差异（日志无 EXIT 行） |
+| top5-storage-access-api | `storage-access-api/` | 42 | 0 | 42 项差异（`EXIT=1`） | `/root/g3/wpt-top5-storage-access-api.log` | 42 项差异（`EXIT=1`） |
+| top5-storage | `storage/` | 56 | 18 | 38 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-storage.log` | 38 项差异（`EXIT=1`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-streams | `streams/` | 318 | 318 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-streams.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-subapps | `subapps/` | 8 | 1 | 7 项差异（`EXIT=1`） | `/root/g3/wpt-top5-subapps.log` | 7 项差异（`EXIT=1`） |
+| top5-touch-events | `touch-events/` | 15 | 15 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-touch-events.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-url | `url/` | 79 | 79 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-url.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| top5-video-rvfc | `video-rvfc/` | 8 | 0 | 8 项差异（`EXIT=1`） | `/root/g3/wpt-top5-video-rvfc.log` | 8 项差异（`EXIT=1`） |
+| top5-viewport-segments | `viewport-segments/` | 3 | 3 | 全过（`EXIT=0`） | `/root/g3/wpt-top5-viewport-segments.log` | 全过（`EXIT=0`） |
+| top5-web-based-payment-handler | `web-based-payment-handler/` | 13 | 4 | 9 项差异（`EXIT=1`） | `/root/g3/wpt-top5-web-based-payment-handler.log` | 9 项差异（`EXIT=1`） |
+| top5-web-bundle | `web-bundle/` | 29 | 0 | 29 项差异（`EXIT=1`） | `/root/g3/wpt-top5-web-bundle.log` | 29 项差异（`EXIT=1`） |
+| top5-web-install | `web-install/` | 5 | 1 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-web-install.log` | 4 项差异（`EXIT=1`） |
+| top5-web-monetization | `web-monetization/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-web-monetization.log` | 1 项差异（`EXIT=1`） |
+| top5-web-nfc | `web-nfc/` | 11 | 1 | 10 项差异（`EXIT=1`） | `/root/g3/wpt-top5-web-nfc.log` | 10 项差异（`EXIT=1`） |
+| top5-webmcp | `webmcp/` | 86 | 3 | 83 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webmcp.log` | 83 项差异（`EXIT=1`） |
+| top5-webrtc-encoded-transform | `webrtc-encoded-transform/` | 42 | 25 | 17 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-encoded-transform.log` | 17 项差异（`EXIT=1`） |
+| top5-webrtc-ice | `webrtc-ice/` | 1 | 0 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-ice.log` | 1 项差异（`EXIT=1`） |
+| top5-webrtc-identity | `webrtc-identity/` | 4 | 0 | 4 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-identity.log` | 4 项差异（`EXIT=1`） |
+| top5-webrtc-priority | `webrtc-priority/` | 2 | 0 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-priority.log` | 2 项差异（`EXIT=1`） |
+| top5-webrtc-svc | `webrtc-svc/` | 5 | 0 | 5 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-svc.log` | 5 项差异（`EXIT=1`） |
+| top5-workers | `workers/` | 339 | 339 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-workers.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-9） | 71113 | 59910 | 见各目录 | `/root/g3/wpt-*.log` | 合计 71113 测试、59910 as expected（84.2%）；batch6 全部 23 个目录完成；batch7 全部完成（`/root/g3/wpt-batch7.done`）；batch8（剩余顶层目录，61 个目录）全部完成（`/root/g3/wpt-batch8.done`），日志镜像到 `D:/capy-build/wpt-logs/` ；batch9（94 个目录，其中 14 个为 js-misc/dom 合集目录的单独复跑，不重复计入累计）全部完成（`/root/g3/wpt-batch9.done`），新增 80 个目录 1787 测试 / 781 as expected（复跑 14 个目录 3836 / 3794）；batch9 合计 5623 测试 / 4575 as expected（81.4%） |
 
 ## 失败归因（初步）
 
@@ -262,3 +356,23 @@
 | HTML media capture / HTTPS upgrades | `html-media-capture/*`（0/2）、`https-upgrades/*`（1/6） | 媒体采集未实现；HTTPS 升级差异（batch8） |
 | Orientation Event / Window Management / XML / Server Timing | `orientation-event/*`（18/29）、`window-management/*`（4/5）、`xml/*`（18/33）、`server-timing/*`（1/10） | 传感器/窗口管理/XML 序列化与 Server-Timing 子测试差异（batch8） |
 | Mediasession / Beacon / Web Share | `mediasession/*`（8/9）、`beacon/*`（16/17）、`web-share/*`（8/15） | 1 项/1 项/7 项差异（batch8） |
+| WebMCP 未实现 | `webmcp/*`（3/86） | `navigator.modelContext` / WebMCP API 未实现（batch9） |
+| File System（OPFS）未实现 | `fs/*`（0/103） | `navigator.storage.getDirectory()` / `FileSystemHandle` 未实现（batch9） |
+| Soft navigation heuristics 未实现 | `soft-navigation-heuristics/*`（59/96） | soft navigation 入口/启发式未实现（batch9） |
+| JPEG XL / AVIF / GIF 解码缺失 | `jpegxl/*`（3/65）、`avif/*`（0/2）、`gif/*`（0/1） | 图像解码器缺失（batch9）；`png`（65/65）与 `apng`（2/2）全过 |
+| Signed Exchange 未实现 | `signed-exchange/*`（5/60） | SXG 未实现（batch9） |
+| Long Animation Frames 未实现 | `long-animation-frame/*`（0/54） | LoAF API 未实现（batch9） |
+| Compute Pressure 未实现 | `compute-pressure/*`（0/45） | `PressureObserver` 未实现（batch9） |
+| Storage Access API 未实现 | `storage-access-api/*`（0/42） | `document.hasStorageAccess`/`requestStorageAccess` 未实现（batch9） |
+| WebRTC encoded transform | `webrtc-encoded-transform/*`（25/42） | `RTCPeerConnection` 未实现（batch9） |
+| Scroll to text fragment 部分实现 | `scroll-to-text-fragment/*`（11/39） | 文本片段滚动部分未实现（batch9） |
+| Device Bound Session Credentials | `device-bound-session-credentials/*`（1/34） | `DeviceBoundSessionRegistrationObserver` 等未定义（batch9） |
+| Digital Credentials 未实现 | `digital-credentials/*`（4/32） | `navigator.credentials` 数字凭据未实现（batch9） |
+| Web Bundle 未实现 | `web-bundle/*`（0/29） | Web Bundles 未实现（batch9） |
+| Shape Detection 未实现 | `shape-detection/*`（0/28） | `FaceDetector`/`BarcodeDetector` 等未实现（batch9） |
+| MediaCapture 系列 | `mediacapture-record/*`（59/120）、`mediacapture-image/*`（9/24）、`mediacapture-insertable-streams/*`（5/20）、`mediacapture-extensions/*`（2/13）、`mediacapture-fromelement/*`（1/12）、`mediacapture-region/*`（0/1） | 采集/录制栈不完整（batch9） |
+| Density size correction / Picture-in-Picture / Secure Payment | `density-size-correction/*`（7/22）、`document-picture-in-picture/*`（11/22）、`secure-payment-confirmation/*`（18/20） | 子测试差异（batch9） |
+| 传感器类 API 未实现 | `orientation-sensor/*`（3/16）、`accelerometer/*`（2/12）、`ambient-light/*`（2/10）、`gyroscope/*`（2/10）、`magnetometer/*`（2/10）、`proximity/*`（1/4）、`generic-sensor/*`（1/3）、`geolocation-sensor/*`（1/1）、`device-posture/*`（4/5） | Generic Sensor 系列未实现/部分（batch9） |
+| Clear-Site-Data / Measure Memory / Idle Detection / Remote Playback | `clear-site-data/*`（3/15）、`measure-memory/*`（0/16）、`idle-detection/*`（7/12）、`remote-playback/*`（0/9） | 子测试差异/未实现（batch9） |
+| Web NFC / Badging / Keyboard Map / Video RVFC / Web Install / Subapps | `web-nfc/*`（1/11）、`badging/*`（0/8）、`keyboard-map/*`（0/8）、`video-rvfc/*`（0/8）、`web-install/*`（1/5）、`subapps/*`（1/8） | 未实现/差异（batch9） |
+| 其他小目录 | `fenced-frame/*`（6/9）、`web-based-payment-handler/*`（4/13）、`audio-output/*`（6/10）、`is-input-pending/*`（11/12）、`merchant-validation/*`（1/4）、`mst-content-hint/*`（0/4）、`payment-method-basic-card/*`（0/4）、`captured-mouse-events/*`（0/4）、`direct-sockets/*`（0/4）、`gpc/*`（0/7）、`eyedropper/*`（1/2）、`nav-tracking-mitigations/*`（0/2）、`hsts/*`（0/1）、`web-monetization/*`（0/1）、`contacts/*`（0/1）、`payment-method-id/*`（0/1） | 子测试差异/未实现（batch9） |
