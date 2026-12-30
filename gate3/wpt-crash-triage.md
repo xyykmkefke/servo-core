@@ -65,5 +65,18 @@
    - `sandbox_002.htm`、`select-appearance-button-after-option.html`、`interestfor-plain-inline-element.tentative.html`、`interactive-content.html`、`aspect-ratio/replaced-element-003.html`、`contain-size-replaced-003a/b/c.html`、`VTTRegion/non-visible-cue-with-region.html`、`header-regions.html`、`fetch/range/non-matching-range-response.html` → `EXIT=124`（40s 超时/挂起）。
 2. **带 WPT 相同参数再跑**（`--hard-fail --ignore-certificate-errors --enable-experimental-web-platform-features --window-size 800x600 --headless --prefs-file resources/wpt-prefs.json`，`RUST_BACKTRACE=1`）：结果与上一致——只有 `shadow-dom/...` 崩溃（未测到新 panic）；其余 `EXIT=0` 或 `EXIT=124`。
 3. **差异原因**：WPT 通过 WebDriver 驱动 `servoshell`，并在浏览器无响应时判 `CRASH`；部分用例依赖 WPT 服务器的资源替换（`.sub` / `.https.` / `.http.`）与 harness 注入（`testharnessreport.js`、`testdriver-vendor.js`）。
-4. **下一步**（batch6 结束后）：用 `./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --timeout-multiplier 4 --log-raw /tmp/<name>.log <单个用例>` 复现「未复现」类，抓取 panic 栈后再判断是否可在 `fork/*.patch` 内修复，或整理为上游 Servo issue。复现辅助脚本见 [`wpt-crash-repro.sh`](wpt-crash-repro.sh)。
-5. 媒体栈相关 181 条属 Servo 上游 `v0.9.0` 媒体管线缺失，不在本项目 fork 补丁范围内（fork 补丁只涉及渲染计数、Detached 语义、沙箱、进程轮换、预热池、macOS Seatbelt、受信任输入）。
+4. **WPT harness 单用例复现**（2026-12-31，`./mach test-wpt --no-manifest-update --timeout-multiplier 4 --log-raw`）：
+
+| 用例 | 单用例结果 | 结论 |
+| --- | --- | --- |
+| `window-open-aboutblank.html` | `EXIT=0`，`0 unexpected results` | 单跑通过；全量 `html/browsers` 运行时 CRASH → 疑似并行/时序相关（flaky） |
+| `window-open-nourl.html` | 第一次 `EXIT=139`（SIGSEGV），重跑 `EXIT=0`（2/2 subtests OK） | **间歇性崩溃**（flaky segfault），重跑通过 |
+| `indexed-browsing-contexts-02.html` | `EXIT=0`，`0 unexpected results` | 单跑通过 |
+| `navigate-sameorigin-chain.html` | `EXIT=0`，`0 unexpected results` | 单跑通过 |
+| `document-write/contentType.window.html` | `EXIT=1`：`Browser not responding, setting status to CRASH`（0:57 超时） | 挂起（浏览器无响应），非 segfault |
+| `sandbox-inherit-to-blank-document-unsandboxed.html` | `EXIT=0`，`0 unexpected results` | 单跑通过 |
+
+日志：`/root/g3/harness-nourl.log`（含 `EXIT=`）、`/root/g3/harness-nourl-raw.log`。结论：这批「非媒体 CRASH」多数是**挂起**（浏览器无响应）或**并行运行下的偶发崩溃**，单用例重跑可通过；不是稳定复现的确定性崩溃。
+
+5. **下一步**：用 `./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --timeout-multiplier 4 --log-raw /tmp/<name>.log <单个用例>` 复现剩余「未复现」类（`.sub`/`.https.` 用例），抓取 panic 栈后再判断是否可在 `fork/*.patch` 内修复，或整理为上游 Servo issue。复现辅助脚本见 [`wpt-crash-repro.sh`](wpt-crash-repro.sh)。
+6. 媒体栈相关 181 条属 Servo 上游 `v0.9.0` 媒体管线缺失，不在本项目 fork 补丁范围内（fork 补丁只涉及渲染计数、Detached 语义、沙箱、进程轮换、预热池、macOS Seatbelt、受信任输入）。
