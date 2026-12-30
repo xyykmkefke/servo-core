@@ -70,7 +70,7 @@
 | top3-xhr | `xhr/` | 442 | 442 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-xhr.log` | 全过（`EXIT=0`） |
 | top3-webidl | `webidl/` | 63 | 63 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-webidl.log` | 全过（`EXIT=0`） |
 | top3-infrastructure | `infrastructure/` | 192 | 167 | 25 项失败 | `/root/g3/wpt-top3-infrastructure.log` | 25 项失败 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 63206 | 55696 | 见各目录 | `/root/g3/wpt-*.log` | 合计 63206 测试、55696 as expected（88.1%）；batch6 全部 23 个目录完成（`/root/g3/wpt-batch6.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 63206 | 55696 | 见各目录 | `/root/g3/wpt-*.log` | 合计 63206 测试、55696 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
