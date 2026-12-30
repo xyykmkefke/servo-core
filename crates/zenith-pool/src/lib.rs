@@ -318,3 +318,63 @@ impl RealContentPool {
         self.rotations
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discover_dedupes_and_ignores_bad_lines() {
+        let dir = std::env::temp_dir().join(format!("zenith_pool_reg_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let reg = dir.join("registry.txt");
+        let pool = RealContentPool::new(&reg, &dir.join("spool"), "s", 7);
+        assert!(pool.discover().unwrap().is_empty());
+        std::fs::write(
+            &reg,
+            "123 tok
+456 tok
+123 tok
+bad line
+
+789
+",
+        )
+        .unwrap();
+        assert_eq!(pool.discover().unwrap(), vec![123, 456, 789]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kill_and_rotate_advances_epoch_and_records_gap() {
+        let dir = std::env::temp_dir().join(format!("zenith_pool_gap_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut pool = RealContentPool::new(dir.join("registry.txt"), &dir.join("spool"), "s", 3);
+        assert_eq!(pool.kill_and_rotate(999_999).unwrap(), (3, 4));
+        assert_eq!(pool.epoch(), 4);
+        assert_eq!(pool.rotations(), 1);
+        assert_eq!(pool.gaps(), &[(3, 1, 1)]);
+        assert_eq!(pool.kill_and_rotate(999_999).unwrap(), (4, 5));
+        assert_eq!(pool.gaps(), &[(3, 1, 1), (4, 1, 1)]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn worker_pool_spawn_failure_and_empty_pool() {
+        let dir = std::env::temp_dir().join(format!("zenith_pool_fail_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let spec = WorkerSpec::new("zenith-no-such-program-xyz");
+        assert!(WorkerPool::new(spec, 1, &dir, "s", 1).is_err());
+        let spec = WorkerSpec::new("zenith-no-such-program-xyz");
+        let mut pool = WorkerPool::new(spec, 0, &dir, "s", 1).unwrap();
+        assert_eq!(pool.spare_count(), 0);
+        assert_eq!(pool.epoch(), 1);
+        assert!(pool.active().is_empty());
+        assert!(pool.acquire().is_err());
+        assert!(pool.close(1).is_ok());
+        assert!(pool.kill_and_rotate(1).is_err());
+        pool.shutdown();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
