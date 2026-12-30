@@ -93,7 +93,8 @@
 | top3-layout-instability | `layout-instability/` | 83 | 6 | 77 项失败（Layout Instability / CLS 未实现） | `/root/g3/wpt-top3-layout-instability.log` | 77 项失败（Layout Instability / CLS 未实现） |
 | top3-longtask-timing | `longtask-timing/` | 22 | 0 | 22 项失败（Long Tasks API 未实现） | `/root/g3/wpt-top3-longtask-timing.log` | 22 项失败（Long Tasks API 未实现） |
 | top3-scheduler | `scheduler/` | 118 | 0 | 118 项失败（Scheduler API 未实现） | `/root/g3/wpt-top3-scheduler.log` | 118 项失败（Scheduler API 未实现） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65569 | 57745 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65569 测试、57745 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-requestidlecallback | `requestidlecallback/` | 21 | 0 | 21 项失败（requestIdleCallback 未实现） | `/root/g3/wpt-top3-requestidlecallback.log` | 21 项失败（requestIdleCallback 未实现） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65590 | 57745 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65590 测试、57745 as expected（88.0%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
