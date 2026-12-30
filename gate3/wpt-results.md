@@ -159,3 +159,16 @@
 | WebXR 部分实现 | `webxr/*`（68/182） | WebXR 设备/会话 API 支持不完整 |
 | WebAudio 媒体元素音源 | `webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/*`（CRASH）、`audiobuffersource-multi-channels.html`（TIMEOUT） | 媒体元素音源与多声道渲染栈缺失/超时 |
 | Mixed content 媒体升级 | `mixed-content/gen/*/video-tag`、`tentative/autoupgrades/*`（CRASH） | 媒体栈缺失；`autoupgrades` 部分用例行为差异 |
+| Element Timing 未实现 | `element-timing/*`（0/53） | `PerformanceElementTiming` 等未实现（`is not implemented`） |
+| Scheduler API 未实现 | `scheduler/*`（0/118） | `scheduler` / `TaskController` / `TaskSignal` 未定义 |
+| Layout Instability 未实现 | `layout-instability/*`（6/83） | `layoutShift` / `layoutShiftAttribution` 未定义（CLS 未实现） |
+| Long Tasks API 未实现 | `longtask-timing/*`（0/22） | Long Tasks API 未实现 |
+| requestIdleCallback 未实现 | `requestidlecallback/*`（0/21） | `requestIdleCallback` 未定义 |
+| Worklets / Animation Worklet 未实现 | `worklets/*`（0/22）、`animation-worklet/*`（0/39） | `CSS.paintWorklet` / `animationWorklet` 缺失、`WorkletAnimation` 未定义 |
+| Web Locks 部分实现 | `web-locks/*`（5/91） | `navigator.locks` 部分实现，锁请求/回调子测试失败 |
+| Picture-in-Picture 未实现 | `picture-in-picture/*`（2/18） | PiP 未实现（30 CRASH + 4 TIMEOUT） |
+| Page Lifecycle 未实现 | `page-lifecycle/*`（1/6） | `pagehide` / `freeze` / `resume` 生命周期未实现 |
+| Font Access 未实现 | `font-access/*`（4/12） | `queryLocalFonts` 未定义 |
+| Cookies 部分差异 | `cookies/*`（72/89） | SameSite 属性与跨站请求 cookie 行为差异 |
+| Infrastructure 差异 | `infrastructure/*`（167/192） | 编码/IDL/基础设施子测试差异 |
+| WebDriver / BiDi 部分实现 | `webdriver/*`（251/699） | 447 项子测试差异（BiDi 部分未实现，pytest async fixture 报错） |
