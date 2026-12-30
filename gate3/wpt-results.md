@@ -59,7 +59,8 @@
 | top2-webrtc | `webrtc/` | 271 | 16 | 255 项失败 | `/root/g3/wpt-top2-webrtc.log` | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
 | top2-upgrade-insecure-requests | `upgrade-insecure-requests/` | 194 | 188 | 6 项 | `/root/g3/wpt-top2-upgrade-insecure-requests.log` | 整体通过（96.9%） |
 | top2-custom-elements | `custom-elements/` | 227 | 225 | 2 项 | `/root/g3/wpt-top2-custom-elements.log` | 整体通过（99.1%） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60987 | 53891 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60987 测试、53891 as expected（88.4%）；batch6 剩余 13 个目录（`html-ruby-extensions` 运行中，`resource-timing`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-html-ruby-extensions | `html-ruby-extensions/` | 84 | 4 | 80 项 | `/root/g3/wpt-top2-html-ruby-extensions.log` | HTML Ruby 扩展（`rb`/`rtc`/`ruby-position` 等）未实现/差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61071 | 53895 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61071 测试、53895 as expected（88.2%）；batch6 剩余 13 个目录（`resource-timing` 运行中，`core-aam`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
@@ -104,5 +105,6 @@
 | Speculation Rules 未实现 | `speculation-rules/*`（30/551） | Servo 未实现 Speculation Rules API（`<script type="speculationrules">` 不生效、错误事件不触发） |
 | Web Animations 部分实现 | `web-animations/*`（97/208） | 时间线/合成/事件子测试差异（23 TIMEOUT、2 FAIL、1 ERROR、90 unexpected subtest） |
 | WebRTC 未实现 | `webrtc/*`（16/271） | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
+| HTML Ruby 扩展未实现 | `html-ruby-extensions/*`（4/84） | `rb`/`rtc`/`ruby-position` 等 Ruby 扩展未实现/差异 |
 | WebAudio 媒体元素音源 | `webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/*`（CRASH）、`audiobuffersource-multi-channels.html`（TIMEOUT） | 媒体元素音源与多声道渲染栈缺失/超时 |
 | Mixed content 媒体升级 | `mixed-content/gen/*/video-tag`、`tentative/autoupgrades/*`（CRASH） | 媒体栈缺失；`autoupgrades` 部分用例行为差异 |
