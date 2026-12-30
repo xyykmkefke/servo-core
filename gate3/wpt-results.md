@@ -83,7 +83,13 @@
 | top3-secure-contexts | `secure-contexts/` | 13 | 13 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-secure-contexts.log` | 全过（`EXIT=0`） |
 | top3-subresource-integrity | `subresource-integrity/` | 39 | 38 | 1 项差异 | `/root/g3/wpt-top3-subresource-integrity.log` | 1 项差异 |
 | top3-preload | `preload/` | 90 | 87 | 3 项差异 | `/root/g3/wpt-top3-preload.log` | 3 项差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 64883 | 57349 | 见各目录 | `/root/g3/wpt-*.log` | 合计 64883 测试、57349 as expected（88.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-performance-timeline | `performance-timeline/` | 76 | 76 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-performance-timeline.log` | 全过（`EXIT=0`） |
+| top3-user-timing | `user-timing/` | 61 | 61 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-user-timing.log` | 全过（`EXIT=0`） |
+| top3-element-timing | `element-timing/` | 53 | 0 | 53 项失败（Element Timing 未实现） | `/root/g3/wpt-top3-element-timing.log` | 53 项失败（Element Timing 未实现） |
+| top3-event-timing | `event-timing/` | 77 | 64 | 13 项差异 | `/root/g3/wpt-top3-event-timing.log` | 13 项差异 |
+| top3-navigation-timing | `navigation-timing/` | 62 | 61 | 1 项差异 | `/root/g3/wpt-top3-navigation-timing.log` | 1 项差异 |
+| top3-paint-timing | `paint-timing/` | 59 | 57 | 2 项差异 | `/root/g3/wpt-top3-paint-timing.log` | 2 项差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65271 | 57668 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65271 测试、57668 as expected（88.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
