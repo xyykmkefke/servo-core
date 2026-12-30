@@ -104,7 +104,12 @@
 | top3-clipboard-apis | `clipboard-apis/` | 62 | 62 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-clipboard-apis.log` | 全过（`EXIT=0`） |
 | top3-notifications | `notifications/` | 31 | 31 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-notifications.log` | 全过（`EXIT=0`） |
 | top3-web-locks | `web-locks/` | 91 | 5 | 86 项失败（Web Locks 部分实现） | `/root/g3/wpt-top3-web-locks.log` | 86 项失败（Web Locks 部分实现） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 66021 | 58069 | 见各目录 | `/root/g3/wpt-*.log` | 合计 66021 测试、58069 as expected（88.0%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-animation-worklet | `animation-worklet/` | 39 | 0 | 39 项失败（Animation Worklet 未实现） | `/root/g3/wpt-top3-animation-worklet.log` | 39 项失败（Animation Worklet 未实现） |
+| top3-font-access | `font-access/` | 12 | 4 | 8 项差异 | `/root/g3/wpt-top3-font-access.log` | 8 项差异 |
+| top3-screen-orientation | `screen-orientation/` | 15 | 13 | 2 项差异 | `/root/g3/wpt-top3-screen-orientation.log` | 2 项差异 |
+| top3-screen-wake-lock | `screen-wake-lock/` | 19 | 19 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-screen-wake-lock.log` | 全过（`EXIT=0`） |
+| top3-credential-management | `credential-management/` | 16 | 16 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-credential-management.log` | 全过（`EXIT=0`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 66122 | 58121 | 见各目录 | `/root/g3/wpt-*.log` | 合计 66122 测试、58121 as expected（87.9%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
