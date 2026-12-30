@@ -56,7 +56,8 @@
 | top2-wai-aria | `wai-aria/` | 35 | 3 | 32 项（unexpected subtest） | `/root/g3/wpt-top2-wai-aria.log` | 35.4s；ARIA role/属性计算差异为主 |
 | top2-trusted-types | `trusted-types/` | 250 | 248 | 2 项（unexpected subtest） | `/root/g3/wpt-top2-trusted-types.log` | 596.6s；`script-src` 等 2 项子测试差异 |
 | top2-web-animations | `web-animations/` | 208 | 97 | 1 ERROR + 2 FAIL + 23 TIMEOUT + 90 unexpected subtest | `/root/g3/wpt-top2-web-animations.log` | 484.1s；Web Animations 部分实现（时间线/合成/子测试差异） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60295 | 53462 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60295 测试、53462 as expected（88.7%）；batch6 剩余 13 个目录（`webrtc` 运行中，`upgrade-insecure-requests`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-webrtc | `webrtc/` | 271 | 16 | 255 项失败 | `/root/g3/wpt-top2-webrtc.log` | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60566 | 53478 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60566 测试、53478 as expected（88.3%）；batch6 剩余 13 个目录（`upgrade-insecure-requests` 运行中，`custom-elements`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
@@ -100,5 +101,6 @@
 | Scroll-driven animations 未实现 | `scroll-animations/*`（25/288） | Servo 未实现 `scroll-timeline`/`view-timeline`（相关用例 TIMEOUT） |
 | Speculation Rules 未实现 | `speculation-rules/*`（30/551） | Servo 未实现 Speculation Rules API（`<script type="speculationrules">` 不生效、错误事件不触发） |
 | Web Animations 部分实现 | `web-animations/*`（97/208） | 时间线/合成/事件子测试差异（23 TIMEOUT、2 FAIL、1 ERROR、90 unexpected subtest） |
+| WebRTC 未实现 | `webrtc/*`（16/271） | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
 | WebAudio 媒体元素音源 | `webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/*`（CRASH）、`audiobuffersource-multi-channels.html`（TIMEOUT） | 媒体元素音源与多声道渲染栈缺失/超时 |
 | Mixed content 媒体升级 | `mixed-content/gen/*/video-tag`、`tentative/autoupgrades/*`（CRASH） | 媒体栈缺失；`autoupgrades` 部分用例行为差异 |
