@@ -2,6 +2,7 @@
 
 > 环境：WSL2 Ubuntu 24.04；`servoshell` = fork 构建（`/root/g0c/target-linux/debug/servoshell`，`--features "bundled,harfrust,js_jit,multiprocess,gamepad"`）；命令见 [`wpt-run.sh`](wpt-run.sh)（`--no-manifest-update --processes 4 --timeout-multiplier 4`）。
 > 日志在 WSL `/root/g3/wpt-*.log`，并镜像到 `D:/capy-build/wpt-logs/`。完整证据与说明见 [`探针清单.md`](探针清单.md) B16；崩溃（CRASH）用例的分类与复现见 [`wpt-crash-triage.md`](wpt-crash-triage.md)。
+> 追踪 issue：[#1 未实现 API 与引擎差异](https://github.com/xyykmkefke/servo-core/issues/1) · [#2 CRASH 用例](https://github.com/xyykmkefke/servo-core/issues/2) · [#3 覆盖扩展](https://github.com/xyykmkefke/servo-core/issues/3)。
 
 ## 汇总表
 
