@@ -98,9 +98,10 @@ fn host_of(url: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// 正则二次脱敏：密码/Token/Bearer/`sk-`/JWT/邮箱/手机号/银行卡号。
+/// 正则二次脱敏：密码/Token/Bearer/Cookie 头/`sk-`/JWT/邮箱/手机号/银行卡号。
 pub fn mask_secrets(s: &str) -> String {
     let patterns = [
+        (r"(?i)((?:^|[;\s])cookie\s*:\s*)[^\r\n]+", "$1[REDACTED]"),
         (
             r#"(?i)((?:password|passwd|pwd)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;"']+)"#,
             "$1[REDACTED]",

@@ -639,4 +639,130 @@ mod tests {
             ArbiterError::NotFound { .. }
         ));
     }
+
+    #[test]
+    fn zero_budget_allows_only_zero_byte_sessions() {
+        let mut arb = MemoryArbiter::new(0);
+        arb.register(
+            record("s0"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            0,
+        )
+        .unwrap();
+        assert_eq!(arb.in_use(), 0);
+        let err = arb
+            .request_new_session(
+                record("s1"),
+                RenderState::AttachedVisible,
+                LeaseState::HumanOwned,
+                1,
+            )
+            .unwrap_err();
+        assert_eq!(
+            err,
+            ArbiterError::ResourceExhausted {
+                requested: 1,
+                budget: 0,
+                in_use: 0
+            }
+        );
+        assert!(arb.get("s1").is_none());
+        assert!(arb.evicted().is_empty());
+    }
+
+    #[test]
+    fn oversized_request_backpressures_without_evicting() {
+        let mut arb = MemoryArbiter::new(500);
+        for id in ["s1", "s2", "s3"] {
+            arb.register(
+                record(id),
+                RenderState::DetachedSemantic,
+                LeaseState::Unowned,
+                100,
+            )
+            .unwrap();
+        }
+        let err = arb
+            .request_new_session(
+                record("big"),
+                RenderState::AttachedVisible,
+                LeaseState::HumanOwned,
+                600,
+            )
+            .unwrap_err();
+        assert_eq!(
+            err,
+            ArbiterError::ResourceExhausted {
+                requested: 600,
+                budget: 500,
+                in_use: 300
+            }
+        );
+        assert!(arb.evicted().is_empty());
+        assert_eq!(arb.in_use(), 300);
+        assert_eq!(arb.sessions().count(), 3);
+    }
+
+    #[test]
+    fn evict_cold_restore_roundtrip_and_repeat_errors() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            200,
+        )
+        .unwrap();
+        let evicted = arb.evict_cold("s1").unwrap();
+        assert_eq!(evicted.session_id, "s1");
+        assert_eq!(arb.in_use(), 0);
+        assert!(matches!(
+            arb.evict_cold("s1").unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert!(matches!(
+            arb.remove("s1").unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+        assert_eq!(arb.evicted().len(), 1);
+
+        arb.restore("s1", 300).unwrap();
+        assert!(arb.evicted().is_empty());
+        let s = arb.get("s1").unwrap();
+        assert_eq!(s.bytes, 300);
+        assert!(matches!(s.render, RenderState::AttachedVisible));
+        assert!(matches!(s.lease, LeaseState::HumanOwned));
+        assert_eq!(arb.in_use(), 300);
+    }
+
+    #[test]
+    fn restore_conflict_keeps_evicted_record() {
+        let mut arb = MemoryArbiter::new(1000);
+        arb.register(
+            record("s1"),
+            RenderState::DetachedSemantic,
+            LeaseState::Unowned,
+            100,
+        )
+        .unwrap();
+        arb.evict_cold("s1").unwrap();
+        arb.register(
+            record("s1"),
+            RenderState::AttachedVisible,
+            LeaseState::HumanOwned,
+            100,
+        )
+        .unwrap();
+        assert!(matches!(
+            arb.restore("s1", 100).unwrap_err(),
+            ArbiterError::AlreadyExists { .. }
+        ));
+        assert_eq!(arb.evicted().len(), 1);
+        assert_eq!(arb.evicted()[0].session_id, "s1");
+        assert!(matches!(
+            arb.restore("never-evicted", 100).unwrap_err(),
+            ArbiterError::NotFound { .. }
+        ));
+    }
 }

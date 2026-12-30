@@ -282,12 +282,50 @@ fn mask_secrets_matrix() {
             "abc123",
             "token=[REDACTED]",
         ),
+        (
+            "https://x.org/cb?access_token=zz99token&x=1",
+            "zz99token",
+            "access_token=[REDACTED]",
+        ),
+        (
+            "password=hunter2\nnext line stays",
+            "hunter2",
+            "password=[REDACTED]",
+        ),
+        (
+            "bearer abc.def-ghi_123",
+            "abc.def-ghi_123",
+            "bearer [REDACTED]",
+        ),
+        (
+            "备注 password=hunter2 结束",
+            "hunter2",
+            "password=[REDACTED]",
+        ),
+        (
+            "refresh_token=rt123456",
+            "rt123456",
+            "refresh_token=[REDACTED]",
+        ),
+        (
+            "client_secret=cs123456",
+            "cs123456",
+            "client_secret=[REDACTED]",
+        ),
+        (
+            "Cookie: sessionid=abc123; theme=dark",
+            "sessionid=abc123",
+            "Cookie: [REDACTED]",
+        ),
     ];
     for (input, secret, expected) in cases {
         let masked = mask_secrets(input);
         assert!(!masked.contains(secret), "leaked {secret} in {masked}");
         assert!(masked.contains(expected), "expected {expected} in {masked}");
     }
+    let multi = mask_secrets("password=hunter2\nnext line stays");
+    assert!(multi.contains("next line stays"), "over-masked: {multi}");
+    assert!(multi.contains("password=[REDACTED]"), "got: {multi}");
     let plain = "hello world 你好 12345";
     assert_eq!(mask_secrets(plain), plain);
     let policy = DesensitizePolicy::with_defaults();
