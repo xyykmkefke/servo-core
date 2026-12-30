@@ -70,7 +70,13 @@
 | top3-xhr | `xhr/` | 442 | 442 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-xhr.log` | 全过（`EXIT=0`） |
 | top3-webidl | `webidl/` | 63 | 63 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-webidl.log` | 全过（`EXIT=0`） |
 | top3-infrastructure | `infrastructure/` | 192 | 167 | 25 项失败 | `/root/g3/wpt-top3-infrastructure.log` | 25 项失败 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 63206 | 55696 | 见各目录 | `/root/g3/wpt-*.log` | 合计 63206 测试、55696 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-editing | `editing/` | 891 | 891 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-editing.log` | 全过（`EXIT=0`） |
+| top3-domparsing | `domparsing/` | 100 | 100 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-domparsing.log` | 全过（`EXIT=0`） |
+| top3-domxpath | `domxpath/` | 37 | 37 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-domxpath.log` | 全过（`EXIT=0`） |
+| top3-webstorage | `webstorage/` | 54 | 53 | 1 项差异 | `/root/g3/wpt-top3-webstorage.log` | 1 项差异 |
+| top3-webmessaging | `webmessaging/` | 167 | 166 | 1 项差异 | `/root/g3/wpt-top3-webmessaging.log` | 1 项差异 |
+| top3-eventsource | `eventsource/` | 109 | 109 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-eventsource.log` | 全过（`EXIT=0`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 64564 | 57052 | 见各目录 | `/root/g3/wpt-*.log` | 合计 64564 测试、57052 as expected（88.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
