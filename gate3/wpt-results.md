@@ -66,7 +66,8 @@
 | top2-webxr | `webxr/` | 182 | 68 | 114 项 | `/root/g3/wpt-top2-webxr.log` | WebXR 部分实现/差异（`navigator.xr` 支持不完整） |
 | top2-permissions-policy | `permissions-policy/` | 125 | 26 | 99 项 | `/root/g3/wpt-top2-permissions-policy.log` | Permissions Policy 部分特性未实现/差异 |
 | top2-client-hints | `client-hints/` | 132 | 47 | 85 项 | `/root/g3/wpt-top2-client-hints.log` | Client Hints 部分实现/差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61709 | 54224 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61709 测试、54224 as expected（87.9%）；batch6 剩余 13 个目录（`websockets` 运行中（最后 1 个目录）/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-websockets | `websockets/` | 800 | 800 | 0 | `/root/g3/wpt-top2-websockets.log` | 全过（`EXIT=0`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 62509 | 55024 | 见各目录 | `/root/g3/wpt-*.log` | 合计 62509 测试、55024 as expected（88.0%）；batch6 全部 23 个目录完成（`/root/g3/wpt-batch6.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
