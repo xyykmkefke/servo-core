@@ -64,7 +64,8 @@
 | top2-core-aam | `core-aam/` | 1 | 0 | 1 项 | `/root/g3/wpt-top2-core-aam.log` | 1 个核心 AAM 映射用例差异 |
 | top2-accname | `accname/` | 22 | 14 | 8 项 | `/root/g3/wpt-top2-accname.log` | 可访问名称计算差异 |
 | top2-webxr | `webxr/` | 182 | 68 | 114 项 | `/root/g3/wpt-top2-webxr.log` | WebXR 部分实现/差异（`navigator.xr` 支持不完整） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61452 | 54151 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61452 测试、54151 as expected（88.1%）；batch6 剩余 13 个目录（`permissions-policy` 运行中，`client-hints`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-permissions-policy | `permissions-policy/` | 125 | 26 | 99 项 | `/root/g3/wpt-top2-permissions-policy.log` | Permissions Policy 部分特性未实现/差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61577 | 54177 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61577 测试、54177 as expected（88.0%）；batch6 剩余 13 个目录（`client-hints` 运行中，`websockets`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
