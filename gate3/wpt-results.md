@@ -91,7 +91,9 @@
 | top3-paint-timing | `paint-timing/` | 59 | 57 | 2 项差异 | `/root/g3/wpt-top3-paint-timing.log` | 2 项差异 |
 | top3-largest-contentful-paint | `largest-contentful-paint/` | 75 | 71 | 4 项差异 | `/root/g3/wpt-top3-largest-contentful-paint.log` | 4 项差异 |
 | top3-layout-instability | `layout-instability/` | 83 | 6 | 77 项失败（Layout Instability / CLS 未实现） | `/root/g3/wpt-top3-layout-instability.log` | 77 项失败（Layout Instability / CLS 未实现） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65429 | 57745 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65429 测试、57745 as expected（88.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-longtask-timing | `longtask-timing/` | 22 | 0 | 22 项失败（Long Tasks API 未实现） | `/root/g3/wpt-top3-longtask-timing.log` | 22 项失败（Long Tasks API 未实现） |
+| top3-scheduler | `scheduler/` | 118 | 0 | 118 项失败（Scheduler API 未实现） | `/root/g3/wpt-top3-scheduler.log` | 118 项失败（Scheduler API 未实现） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65569 | 57745 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65569 测试、57745 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
