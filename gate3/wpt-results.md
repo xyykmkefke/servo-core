@@ -62,7 +62,8 @@
 | top2-html-ruby-extensions | `html-ruby-extensions/` | 84 | 4 | 80 项 | `/root/g3/wpt-top2-html-ruby-extensions.log` | HTML Ruby 扩展（`rb`/`rtc`/`ruby-position` 等）未实现/差异 |
 | top2-resource-timing | `resource-timing/` | 176 | 174 | 2 项 | `/root/g3/wpt-top2-resource-timing.log` | 整体通过（98.9%） |
 | top2-core-aam | `core-aam/` | 1 | 0 | 1 项 | `/root/g3/wpt-top2-core-aam.log` | 1 个核心 AAM 映射用例差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61248 | 54069 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61248 测试、54069 as expected（88.3%）；batch6 剩余 13 个目录（`accname` 运行中，`webxr`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-accname | `accname/` | 22 | 14 | 8 项 | `/root/g3/wpt-top2-accname.log` | 可访问名称计算差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61270 | 54083 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61270 测试、54083 as expected（88.3%）；batch6 剩余 13 个目录（`webxr` 运行中，`permissions-policy`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
