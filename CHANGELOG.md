@@ -23,6 +23,8 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ### Fixed
 
+- **Shadow DOM 深树栈溢出修复（fork 0004 + 0005）**：`shadow-dom/build-deep-detached-shadow-then-append-text.html`（999 层嵌套 shadow root）原 `EXIT=139`（`thread 'Script#1' has overflowed its stack`）。`fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`（`shadowroot.rs` 加 `context.is_shadow_tree == IsShadowTree::No` 守卫并改 `ShadowIncluding::Yes` 遍历；`element.rs` `attachShadow` 用 `IsShadowTree::No`）+ `fork/0005-gate3-style-thread-stack-32mb.patch`（`.cargo/config.toml` `SERVO_STYLE_THREAD_STACK_SIZE_KB` 8192 → 32768）。重编译 `servoshell`（`--features "bundled,harfrust,js_jit,multiprocess,gamepad"`）后：单用例 `EXIT=0`（`Ran 2 checks (1 subtests, 1 tests)`，`0 unexpected results`）、`shadow-dom/` 全目录 `Ran 390 tests / 390 ran as expected / EXIT_DIR=0`（原 389/390 + 1 CRASH）。日志 `/root/g3/shadow-fix-single32.log`、`/root/g3/shadow-fix-dir32.log`。
+
 - `gate3/servo-bridge/login_flow.py`、`login_flow_negative.py`、`logout_flow.py`：等待 `document.readyState === 'complete'` 且 `#username`/`#password`/`#submit` 就绪（最多 150s）后再输入，避免慢加载站点在 `DOMContentLoaded` 处理器挂载前点击导致 `not-found`/`Your username is invalid!`；`logout_flow.py` 的 `request_id` 改为全局唯一计数，避免 browserd-mcp 幂等缓存命中旧响应。
 
 ## v1.0.0 — 2026-12-29

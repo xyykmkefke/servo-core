@@ -8,7 +8,7 @@
 
 **为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
 
-## 补丁清单（9 个）
+## 补丁清单（10 个）
 
 | # | 提交 | 是什么 | 文件 |
 | --- | --- | --- | --- |
@@ -21,8 +21,9 @@
 | 7 | `2dc06be78` | gate0c **C2**：macOS Seatbelt（`gate0c_macos.rs`，`sandbox_init` + `(deny default)` 白名单；`create_sandbox()` 加 `target_os="macos"` 分支，含 aarch64） | `../gate0c/c2/c2.patch` |
 | 8 | `21bcc1547` | gate1 **G3b**：原生 `SetTrustedInputValue` 入口（`WebView::set_trusted_input_value` → Constellation → ScriptThread → `HTMLInputElement::set_trusted_value`，`embedder_trusted` 标记、跳过页面 JS setter、`SecretString` 用后清零；语义树里受信任输入的值脱敏为 `[TRUSTED_INPUT]`）+ 集成测试 `components/servo/tests/trusted_input.rs` | `../gate1/g3b/g3b.patch` |
 | 9 | `1973ee4eb`（WSL 本地） | gate3 shadow：`ShadowRoot::bind_to_tree` 只在 `context.is_shadow_tree == IsShadowTree::No` 时做 `ShadowIncluding::Yes` 遍历，`attachShadow` 以 `IsShadowTree::No` 新建上下文 → 999 层嵌套 shadow root 不再递归栈溢出（上游 servo/servo#43998 根因与修复思路，见 `../gate3/wpt-crash-triage.md`） | `0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`（`git diff` 格式） |
+| 10 | `61bc13680`（WSL 本地） | gate3 shadow：`.cargo/config.toml` `SERVO_STYLE_THREAD_STACK_SIZE_KB` 8192 → 32768（配合第 9 条：单用例 `EXIT=0`、`shadow-dom/` 390/390；只打第 9 条时崩溃点移到 `StyleThread#1`） | `0005-gate3-style-thread-stack-32mb.patch`（`git diff` 格式） |
 
-前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）；第 9 个是 `git diff` 格式（`git apply` 应用）。
+前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）；第 9、10 个是 `git diff` 格式（`git apply` 应用）。
 
 ## webrender 计数补丁（单独）
 
@@ -41,6 +42,7 @@ git am < ../gate0c/c4/c4.patch             # C4 预热备用池（在 C3 之上�
 git am < ../gate0c/c2/c2.patch             # C2 macOS Seatbelt（在 C4 之上；或单独在 C1b 之上）
 git am < ../gate1/g3b/g3b.patch            # G3b 原生 SetTrustedInputValue 入口（在 C2 之上）
 git apply < 0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch  # gate3 shadow 深树递归修复（在 G3b 之上）
+git apply < 0005-gate3-style-thread-stack-32mb.patch              # gate3 shadow 样式线程栈 32 MiB（在 0004 之上）
 # webrender：
 #   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
 #   [patch.crates-io] webrender = { path = "../webrender-patch" }

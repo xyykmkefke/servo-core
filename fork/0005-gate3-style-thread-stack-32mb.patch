@@ -1,0 +1,16 @@
+diff --git a/.cargo/config.toml b/.cargo/config.toml
+index a27e34810..c0b8550a0 100644
+--- a/.cargo/config.toml
++++ b/.cargo/config.toml
+@@ -35,7 +35,10 @@ RUSTC_BOOTSTRAP = "crown,script,script_webcrypto,script_webgpu,script_bindings,s
+ # Increase Stylo thread stack size to 8 MiB for all builds to match the recursion depth of
+ # Chromium. This only reserves virtual memory space and has almost no overhead.
+ # See https://github.com/servo/servo/pull/43888
+-SERVO_STYLE_THREAD_STACK_SIZE_KB = "8192"
++# Gate 3 fork: raise style thread stack to 32 MiB so deeply nested shadow trees
++# (e.g. shadow-dom/build-deep-detached-shadow-then-append-text.html, 999 levels)
++# do not overflow the style thread stack in debug builds.
++SERVO_STYLE_THREAD_STACK_SIZE_KB = "32768"
+ # jemalloc must be compiled with a page size that is at least equal to the one used by the kernel of
+ # the machine on which it will run. Some linux distributions for arm64 configure the page size to
+ # 16KB (e.g. Raspberry Pi OS 13) and a few others use a 64KB page size. The upstream `jemalloc` has

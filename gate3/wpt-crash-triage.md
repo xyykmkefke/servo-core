@@ -34,7 +34,7 @@
 
 | 类别 | 用例 | 目录 | 复现结论 |
 | --- | --- | --- | --- |
-| Shadow DOM 深树 | `shadow-dom/build-deep-detached-shadow-then-append-text.html` | shadow-dom | **已复现**：`thread 'Script#1' has overflowed its stack` → `fatal runtime error: stack overflow, aborting`（exit 139）。测试自身链接 Servo 上游 issue #43998；999 层嵌套 shadow root 触发递归栈溢出 |
+| Shadow DOM 深树 | `shadow-dom/build-deep-detached-shadow-then-append-text.html` | shadow-dom | **已复现并修复**：原 `thread 'Script#1' has overflowed its stack`（exit 139，999 层嵌套 shadow root）；fork 0004（`bind_to_tree` 守卫）+ 0005（样式线程栈 32 MiB）后单用例 `EXIT=0`、`shadow-dom/` 390/390（见下方 #43998 段落） |
 | 窗口 / 浏览上下文 | `html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-aboutblank.html`、`window-open-nourl.html`、`html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html`、`html/user-activation/navigate-sameorigin-chain.html` | html/browsers、html/rest、html/small | 独立运行（含 WPT 同参数 `--hard-fail` 等）均 `EXIT=0`，未复现；需在 WPT harness 下复现 |
 | document.write | `html/webappapis/dynamic-markup-insertion/document-write/contentType.window.html` | html/subset | 独立运行 `EXIT=0`，未复现 |
 | iframe sandbox | `html/semantics/embedded-content/the-iframe-element/sandbox-inherit-to-blank-document-unsandboxed.html` | html/semantics | 独立运行 `EXIT=0`，未复现 |
@@ -87,10 +87,15 @@
 - **根因**（webbeef 在评论中给出）：`ShadowRoot::bind_to_tree()` 用 `ShadowIncluding::Yes` 遍历，遇到嵌套 shadow host 时 `Element::bind_to_tree()` 又调用 `shadow_root.bind_to_tree()`，再次做 `ShadowIncluding::Yes` 遍历 → 指数级重复访问（最深层节点被 `bind_to_tree` 调用 `2^(N-1)` 次）。
 - **上游修复思路**：`traverse_preorder(ShadowIncluding::No)`（或在内层跳过遍历，只由最外层做 shadow-including 遍历）。
 - **本仓库 fork 现状**：fork 基于 `v0.9.0`（`d3c09dcb1`，2026-12 上游）；`/root/g0c/servo` 检出 `v0.9.0-8-g21bcc1547`，其中 `ShadowRoot::bind_to_tree` 仍是 `traverse_preorder(ShadowIncluding::No)` + 每层 `inner_context`，**没有**上游后续的 `context.is_shadow_tree == IsShadowTree::No` 守卫 → 999 层嵌套 shadow root 时 `Element::bind_to_tree → ShadowRoot::bind_to_tree → …` 递归 999 层，debug 构建 `Script#1` 线程栈溢出（`build-deep-detached-shadow-then-append-text.html` 的 EXIT=139）。
-- **fork 侧规避（已写补丁，待重编译验证）**：`fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`（`git diff` 格式，`git apply` 应用）：
-  - `components/script/dom/shadowroot/shadowroot.rs`：`bind_to_tree` 只在 `context.is_shadow_tree == IsShadowTree::No` 时遍历，且遍历改用 `ShadowIncluding::Yes`（嵌套 shadow tree 由最外层一次性迭代遍历，内层调用跳过遍历 → 递归深度有界）。
-  - `components/script/dom/element/element.rs`：`attachShadow` 里的 `BindContext::new(self.upcast(), IsShadowTree::No)`（新挂载的 shadow root 是独立顶层遍历）。
-  - 验证计划：`batch9` WPT 跑完后重编译 `/root/g0c/target-linux/debug/servoshell`，单用例复现 `shadow-dom/build-deep-detached-shadow-then-append-text.html` 期望 `EXIT=0`，并重跑 `shadow-dom/` 目录回归。
+- **fork 侧规避（已实现并验证，2026-12-30 22:30 UTC）**：两个 fork 补丁（`git diff` 格式，`git apply` 应用）：
+  - `fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`：
+    - `components/script/dom/shadowroot/shadowroot.rs`：`bind_to_tree` 只在 `context.is_shadow_tree == IsShadowTree::No` 时遍历，且遍历改用 `ShadowIncluding::Yes`（嵌套 shadow tree 由最外层一次性迭代遍历，内层调用跳过遍历 → 递归深度有界）。
+    - `components/script/dom/element/element.rs`：`attachShadow` 里的 `BindContext::new(self.upcast(), IsShadowTree::No)`（新挂载的 shadow root 是独立顶层遍历）。
+  - `fork/0005-gate3-style-thread-stack-32mb.patch`：`.cargo/config.toml` 的 `SERVO_STYLE_THREAD_STACK_SIZE_KB` 从 `8192` 提到 `32768`。只打 0004 时崩溃点从 `Script#1` 移到 `StyleThread#1`（999 层嵌套 shadow tree 的样式遍历在 8 MiB 栈上仍溢出）；提到 32 MiB 后不再溢出。
+  - **验证结果**（`/root/g0c/servo` 检出 `v0.9.0-8-g21bcc1547` + 0004 + 0005，重编译 `servoshell --features "bundled,harfrust,js_jit,multiprocess,gamepad"`，增量 7m01s / 1m35s）：
+    - 单用例 `shadow-dom/build-deep-detached-shadow-then-append-text.html`：`EXIT=0`、`Ran 2 checks (1 subtests, 1 tests)`、`0 unexpected results`（日志 `/root/g3/shadow-fix-single32.log`）。
+    - `shadow-dom/` 全目录：`Ran 390 tests`、`390 ran as expected`、`EXIT_DIR=0`（修复前 389/390 + 1 CRASH；日志 `/root/g3/shadow-fix-dir32.log`）。
+    - 说明：这是 31 条非媒体 CRASH 中唯一确定性复现的真实崩溃（其余为挂起 / 并行偶发 / 归类差异），现已修复。`components/constellation/sandboxing.rs` 的 `ZENITH_CONTENT_WORKER` 本地改动不在 0004/0005 内。
 
 ## 挂起类用例的媒体栈证据（页面源码引用行）
 
