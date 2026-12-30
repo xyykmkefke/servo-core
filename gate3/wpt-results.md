@@ -113,7 +113,48 @@
 | top4-webgl | `webgl/` | 29 | 2 | 27 项失败（WebGL 未实现/软件渲染缺失） | `/root/g3/wpt-top4-webgl.log` | 27 项失败（WebGL 未实现/软件渲染缺失） |
 | top4-webcodecs | `webcodecs/` | 364 | 5 | 359 项失败（WebCodecs 未实现/部分） | `/root/g3/wpt-top4-webcodecs.log` | 359 项失败（WebCodecs 未实现/部分） |
 | top4-webauthn | `webauthn/` | 56 | 47 | 9 项差异 | `/root/g3/wpt-top4-webauthn.log` | 9 项差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 67270 | 58426 | 见各目录 | `/root/g3/wpt-*.log` | 合计 67270 测试、58426 as expected（86.9%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| top4-battery-status | `battery-status/` | 17 | 1 | 16 项失败（Battery Status 未实现） | `/root/g3/wpt-top4-battery-status.log` | 16 项失败（Battery Status 未实现） |
+| top4-beacon | `beacon/` | 17 | 16 | 1 项差异 | `/root/g3/wpt-top4-beacon.log` | 1 项差异 |
+| top4-compression | `compression/` | 78 | 42 | 36 项差异 | `/root/g3/wpt-top4-compression.log` | 36 项差异 |
+| top4-contenteditable | `contenteditable/` | 6 | 6 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-contenteditable.log` | 全过（`EXIT=0`） |
+| top4-document-policy | `document-policy/` | 10 | 0 | 10 项失败 | `/root/g3/wpt-top4-document-policy.log` | 10 项失败 |
+| top4-encrypted-media | `encrypted-media/` | 100 | 0 | 100 项失败（EME 未实现） | `/root/g3/wpt-top4-encrypted-media.log` | 100 项失败（EME 未实现） |
+| top4-fedcm | `fedcm/` | 82 | 79 | 3 项差异 | `/root/g3/wpt-top4-fedcm.log` | 3 项差异 |
+| top4-file-system-access | `file-system-access/` | 10 | 0 | 10 项失败（File System Access 未实现） | `/root/g3/wpt-top4-file-system-access.log` | 10 项失败（File System Access 未实现） |
+| top4-forced-colors-mode | `forced-colors-mode/` | 64 | 15 | 49 项差异 | `/root/g3/wpt-top4-forced-colors-mode.log` | 49 项差异 |
+| top4-geolocation | `geolocation/` | 24 | 24 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-geolocation.log` | 全过（`EXIT=0`） |
+| top4-html-aam | `html-aam/` | 36 | 13 | 23 项差异 | `/root/g3/wpt-top4-html-aam.log` | 23 项差异 |
+| top4-html-media-capture | `html-media-capture/` | 2 | 0 | 2 项失败 | `/root/g3/wpt-top4-html-media-capture.log` | 2 项失败 |
+| top4-https-upgrades | `https-upgrades/` | 6 | 1 | 5 项失败 | `/root/g3/wpt-top4-https-upgrades.log` | 5 项失败 |
+| top4-import-maps | `import-maps/` | 59 | 59 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-import-maps.log` | 全过（`EXIT=0`） |
+| top4-inert | `inert/` | 29 | 29 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-inert.log` | 全过（`EXIT=0`） |
+| top4-input-events | `input-events/` | 35 | 13 | 22 项差异 | `/root/g3/wpt-top4-input-events.log` | 22 项差异 |
+| top4-keyboard-lock | `keyboard-lock/` | 7 | 0 | 7 项失败（Keyboard Lock 未实现） | `/root/g3/wpt-top4-keyboard-lock.log` | 7 项失败（Keyboard Lock 未实现） |
+| top4-loading | `loading/` | 53 | 18 | 35 项差异 | `/root/g3/wpt-top4-loading.log` | 35 项差异 |
+| top4-media-capabilities | `media-capabilities/` | 12 | 0 | 12 项失败（Media Capabilities 未实现） | `/root/g3/wpt-top4-media-capabilities.log` | 12 项失败（Media Capabilities 未实现） |
+| top4-media-source | `media-source/` | 99 | 1 | 98 项失败（MSE 未实现） | `/root/g3/wpt-top4-media-source.log` | 98 项失败（MSE 未实现） |
+| top4-mediacapture-streams | `mediacapture-streams/` | 60 | 44 | 16 项差异 | `/root/g3/wpt-top4-mediacapture-streams.log` | 16 项差异 |
+| top4-netinfo | `netinfo/` | 3 | 0 | 3 项失败（Network Information 未实现） | `/root/g3/wpt-top4-netinfo.log` | 3 项失败（Network Information 未实现） |
+| top4-network-error-logging | `network-error-logging/` | 12 | 0 | 12 项失败（NEL 未实现） | `/root/g3/wpt-top4-network-error-logging.log` | 12 项失败（NEL 未实现） |
+| top4-orientation-event | `orientation-event/` | 29 | 18 | 11 项差异 | `/root/g3/wpt-top4-orientation-event.log` | 11 项差异 |
+| top4-payment-request | `payment-request/` | 33 | 13 | 20 项差异 | `/root/g3/wpt-top4-payment-request.log` | 20 项差异 |
+| top4-permissions-request | `permissions-request/` | 2 | 2 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-permissions-request.log` | 全过（`EXIT=0`） |
+| top4-permissions-revoke | `permissions-revoke/` | 2 | 2 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-permissions-revoke.log` | 全过（`EXIT=0`） |
+| top4-pointerlock | `pointerlock/` | 20 | 7 | 13 项差异 | `/root/g3/wpt-top4-pointerlock.log` | 13 项差异 |
+| top4-presentation-api | `presentation-api/` | 13 | 0 | 13 项失败（Presentation API 未实现） | `/root/g3/wpt-top4-presentation-api.log` | 13 项失败（Presentation API 未实现） |
+| top4-push-api | `push-api/` | 18 | 2 | 16 项失败（Push API 未实现） | `/root/g3/wpt-top4-push-api.log` | 16 项失败（Push API 未实现） |
+| top4-screen-capture | `screen-capture/` | 15 | 10 | 5 项差异 | `/root/g3/wpt-top4-screen-capture.log` | 5 项差异 |
+| top4-speech-api | `speech-api/` | 18 | 5 | 13 项失败（Speech API 未实现） | `/root/g3/wpt-top4-speech-api.log` | 13 项失败（Speech API 未实现） |
+| top4-uievents | `uievents/` | 75 | 75 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-uievents.log` | 全过（`EXIT=0`） |
+| top4-web-share | `web-share/` | 15 | 8 | 7 项差异 | `/root/g3/wpt-top4-web-share.log` | 7 项差异 |
+| top4-webhid | `webhid/` | 6 | 1 | 5 项失败（WebHID 未实现） | `/root/g3/wpt-top4-webhid.log` | 5 项失败（WebHID 未实现） |
+| top4-webmidi | `webmidi/` | 1 | 0 | 1 项失败（WebMIDI 未实现） | `/root/g3/wpt-top4-webmidi.log` | 1 项失败（WebMIDI 未实现） |
+| top4-webnn | `webnn/` | 610 | 93 | 517 项失败（WebNN 部分实现） | `/root/g3/wpt-top4-webnn.log` | 517 项失败（WebNN 部分实现） |
+| top4-webrtc-extensions | `webrtc-extensions/` | 14 | 0 | 14 项失败（WebRTC 未实现） | `/root/g3/wpt-top4-webrtc-extensions.log` | 14 项失败（WebRTC 未实现） |
+| top4-webrtc-stats | `webrtc-stats/` | 11 | 2 | 9 项失败（WebRTC 未实现） | `/root/g3/wpt-top4-webrtc-stats.log` | 9 项失败（WebRTC 未实现） |
+| top4-webtransport | `webtransport/` | 151 | 0 | 151 项失败（WebTransport 未实现） | `/root/g3/wpt-top4-webtransport.log` | 151 项失败（WebTransport 未实现） |
+| top4-webusb | `webusb/` | 49 | 2 | 47 项失败（WebUSB 未实现） | `/root/g3/wpt-top4-webusb.log` | 47 项失败（WebUSB 未实现） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 69173 | 59027 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69173 测试、59027 as expected（85.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
