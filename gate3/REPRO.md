@@ -100,7 +100,7 @@ RUSTUP_TOOLCHAIN=1.99.1-x86_64-unknown-linux-gnu CARGO_TARGET_DIR=/root/g0c/targ
   --features "bundled,harfrust,js_jit,multiprocess,gamepad" -j 4
 ```
 
-预期：全量 `dom/` `Ran 865 tests … 863 ran as expected`；`html/semantics` `3031 ran as expected`（媒体栈缺失导致 150 CRASH / 18 TIMEOUT）；`html/canvas` `4078 ran as expected`；`html/browsers` 841（833 as expected）；`html/` 小目录 614（358 as expected + 91 skipped）；`js-misc` 合集 4995（4647 as expected，WebCryptoAPI `crypto.subtle is undefined`）；`css/` 全量 86 目录 35148（30925 as expected，88%，49 个目录 `EXIT=0`）。各目录汇总表与失败归因见 [`wpt-results.md`](wpt-results.md)。日志：`/root/g3/wpt-*.log`（镜像 `D:/capy-build/wpt-logs/`）。
+预期：全量 `dom/` `Ran 865 tests … 863 ran as expected`；`html/semantics` `3031 ran as expected`（媒体栈缺失导致 150 CRASH / 18 TIMEOUT）；`html/canvas` `4078 ran as expected`；`html/browsers` 841（833 as expected）；`html/` 小目录 614（358 as expected + 91 skipped）；`js-misc` 合集 4995（4647 as expected，WebCryptoAPI `crypto.subtle is undefined`）；`css/` 全量 86 目录 35148（30925 as expected，88%，49 个目录 `EXIT=0`）；batch5/6：`referrer-policy` 1483（全过）、`svg` 1594（1593）、`content-security-policy` 958（923）、`mathml` 630（628）、`webvtt/parsing+api` 75（73）、`navigation-api` 534（10）、`service-workers` 336（67）、`shadow-dom` 390（389）、`mixed-content` 388（366）、`scroll-animations` 288（25）、`speculation-rules` 551（30）、`wasm` 626（全过，`EXIT=0`）、`webaudio` 358（350）、`wai-aria` 35（3）、`trusted-types` 250（248）、`web-animations` 208（97）——累计 **60295 测试 / 53462 as expected（88.7%）**。各目录汇总表与失败归因见 [`wpt-results.md`](wpt-results.md)，CRASH 用例分类与复现见 [`wpt-crash-triage.md`](wpt-crash-triage.md) 与 [`wpt-crash-repro.sh`](wpt-crash-repro.sh)。日志：`/root/g3/wpt-*.log`（镜像 `D:/capy-build/wpt-logs/`）。
 
 `css/` 全量复跑（逐目录单独日志）：
 
@@ -111,6 +111,16 @@ for d in tests/wpt/tests/css/*/; do
   ./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update \
     --processes 4 --timeout-multiplier 4 "css/$name/" > /root/g3/wpt-css4-$name.log 2>&1
 done
+```
+
+单个用例复现（抓崩溃 / 挂起，配合 `wpt-crash-triage.md`）：
+
+```bash
+cd /root/g0c/servo
+./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update \
+  --timeout-multiplier 4 --log-raw /tmp/one.log \
+  html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html
+# 或脱离 WPT harness 直接跑（见 wpt-crash-repro.sh）
 ```
 
 ## 4. B17 站点基线与性能基线
