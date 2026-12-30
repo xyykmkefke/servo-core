@@ -52,7 +52,8 @@
 | top2-speculation-rules | `speculation-rules/` | 551 | 30 | 521 项（TIMEOUT 为主） | `/root/g3/wpt-top2-speculation-rules.log` | 406.1s；Servo 未实现 Speculation Rules API（`<script type="speculationrules">`） |
 | top2-wasm | `wasm/` | 626 | 626 | 0 | `/root/g3/wpt-top2-wasm.log` | 194.3s，全过（`EXIT=0`） |
 | top2-webaudio | `webaudio/` | 358 | 350 | 8 项（媒体元素音源 CRASH + 多声道 TIMEOUT） | `/root/g3/wpt-top2-webaudio.log` | 584.8s；失败集中在 `mediaelementaudiosourcenode`（CRASH）与 `audiobuffersource-multi-channels`（TIMEOUT） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 59802 | 53114 | 见各目录 | `/root/g3/wpt-*.log` | 合计 59802 测试、53114 as expected（88.8%）；batch6 剩余 13 个目录（`wai-aria` 运行中，`trusted-types`/`web-animations`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-wai-aria | `wai-aria/` | 35 | 3 | 32 项（unexpected subtest） | `/root/g3/wpt-top2-wai-aria.log` | 35.4s；ARIA role/属性计算差异为主 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 59837 | 53117 | 见各目录 | `/root/g3/wpt-*.log` | 合计 59837 测试、53117 as expected（88.8%）；batch6 剩余 13 个目录（`trusted-types` 运行中，`web-animations`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
