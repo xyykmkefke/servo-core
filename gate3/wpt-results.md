@@ -230,3 +230,35 @@
 | Cookies 部分差异 | `cookies/*`（72/89） | SameSite 属性与跨站请求 cookie 行为差异 |
 | Infrastructure 差异 | `infrastructure/*`（167/192） | 编码/IDL/基础设施子测试差异 |
 | WebDriver / BiDi 部分实现 | `webdriver/*`（251/699） | 447 项子测试差异（BiDi 部分未实现，pytest async fixture 报错） |
+| WebGL 未实现 | `webgl/*`（2/29） | servoshell 构建未启用 WebGL / 软件渲染缺失（batch8） |
+| WebCodecs 未实现 | `webcodecs/*`（5/364） | Servo 未实现/仅部分实现 `VideoDecoder`/`AudioDecoder` 与编解码器（batch8） |
+| EME 未实现 | `encrypted-media/*`（0/100） | `navigator.requestMediaKeySystemAccess` 未实现（EME，batch8） |
+| MSE 未实现 | `media-source/*`（1/99） | `MediaSource`/`SourceBuffer` 未实现（batch8） |
+| WebTransport 未实现 | `webtransport/*`（0/151） | `WebTransport` 未实现（batch8） |
+| WebUSB / WebHID / WebMIDI / Web Serial | `webusb/*`（2/49）、`webhid/*`（1/6）、`webmidi/*`（0/1）、`serial/*`（0/9） | 设备类 API 未实现（batch8） |
+| WebNN 部分实现 | `webnn/*`（93/610） | WebNN 后端/算子支持不完整（batch8） |
+| Media Capabilities 未实现 | `media-capabilities/*`（0/12） | `navigator.mediaCapabilities` 未实现（batch8） |
+| Media Capture / Streams | `mediacapture-streams/*`（44/60） | 摄像头/麦克风采集设备与约束支持不完整（batch8） |
+| WebRTC stats / extensions | `webrtc-stats/*`（2/11）、`webrtc-extensions/*`（0/14） | `RTCPeerConnection` 未实现（batch8） |
+| Payment Request / Secure Payment | `payment-request/*`（13/33） | Payment Request API 部分实现/差异（batch8） |
+| Presentation API 未实现 | `presentation-api/*`（0/13） | `navigator.presentation` 未实现（batch8） |
+| Speech API 未实现 | `speech-api/*`（5/18） | `SpeechSynthesis`/`SpeechRecognition` 部分未实现（batch8） |
+| Push API 未实现 | `push-api/*`（2/18） | `PushManager`/Service Worker 未实现（batch8） |
+| File System Access 未实现 | `file-system-access/*`（0/10） | `showOpenFilePicker` 等未实现（batch8） |
+| Trust Tokens 未实现 | `trust-tokens/*`（0/3） | Trust Tokens API 未实现（batch8） |
+| UA Client Hints 未实现 | `ua-client-hints/*`（0/4） | `navigator.userAgentData` 未实现（batch8） |
+| VirtualKeyboard 未实现 | `virtual-keyboard/*`（0/3） | `navigator.virtualKeyboard` 未实现（batch8） |
+| Save-Data 未实现 | `savedata/*`（0/2） | `navigator.connection.saveData` 未实现（batch8） |
+| Vibration 未实现 | `vibration/*`（1/4） | `navigator.vibrate` 未实现（batch8） |
+| Network Error Logging 未实现 | `network-error-logging/*`（0/12） | NEL `NEL`/`Report-To` 响应头未实现（batch8） |
+| Network Information 未实现 | `netinfo/*`（0/3） | `navigator.connection` 未实现（batch8） |
+| Keyboard Lock 未实现 | `keyboard-lock/*`（0/7） | `navigator.keyboard.lock` 未实现（batch8） |
+| Battery Status 未实现 | `battery-status/*`（1/17） | `navigator.getBattery` 未实现（batch8） |
+| Screen Capture / Pointer Lock | `screen-capture/*`（10/15）、`pointerlock/*`（7/20） | 屏幕采集与指针锁定权限/事件差异（batch8） |
+| Loading / Document Policy | `loading/*`（18/53）、`document-policy/*`（0/10） | 资源加载提示与 Document Policy 部分未实现（batch8） |
+| FedCM 部分实现 | `fedcm/*`（79/82） | 3 项子测试差异（batch8） |
+| Compression | `compression/*`（42/78） | `CompressionStream` 的 Brotli/Zstd 等算法未实现（batch8） |
+| Forced colors / HTML AAM / Input events | `forced-colors-mode/*`（15/64）、`html-aam/*`（13/36）、`input-events/*`（13/35） | 无障碍映射与输入事件子测试差异（batch8） |
+| HTML media capture / HTTPS upgrades | `html-media-capture/*`（0/2）、`https-upgrades/*`（1/6） | 媒体采集未实现；HTTPS 升级差异（batch8） |
+| Orientation Event / Window Management / XML / Server Timing | `orientation-event/*`（18/29）、`window-management/*`（4/5）、`xml/*`（18/33）、`server-timing/*`（1/10） | 传感器/窗口管理/XML 序列化与 Server-Timing 子测试差异（batch8） |
+| Mediasession / Beacon / Web Share | `mediasession/*`（8/9）、`beacon/*`（16/17）、`web-share/*`（8/15） | 1 项/1 项/7 项差异（batch8） |
