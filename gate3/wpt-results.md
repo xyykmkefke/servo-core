@@ -57,7 +57,8 @@
 | top2-trusted-types | `trusted-types/` | 250 | 248 | 2 项（unexpected subtest） | `/root/g3/wpt-top2-trusted-types.log` | 596.6s；`script-src` 等 2 项子测试差异 |
 | top2-web-animations | `web-animations/` | 208 | 97 | 1 ERROR + 2 FAIL + 23 TIMEOUT + 90 unexpected subtest | `/root/g3/wpt-top2-web-animations.log` | 484.1s；Web Animations 部分实现（时间线/合成/子测试差异） |
 | top2-webrtc | `webrtc/` | 271 | 16 | 255 项失败 | `/root/g3/wpt-top2-webrtc.log` | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60566 | 53478 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60566 测试、53478 as expected（88.3%）；batch6 剩余 13 个目录（`upgrade-insecure-requests` 运行中，`custom-elements`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-upgrade-insecure-requests | `upgrade-insecure-requests/` | 194 | 188 | 6 项 | `/root/g3/wpt-top2-upgrade-insecure-requests.log` | 整体通过（96.9%） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60760 | 53666 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60760 测试、53666 as expected（88.3%）；batch6 剩余 13 个目录（`custom-elements` 运行中，`html-ruby-extensions`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
