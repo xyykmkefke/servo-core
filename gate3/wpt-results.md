@@ -109,7 +109,8 @@
 | top3-screen-orientation | `screen-orientation/` | 15 | 13 | 2 项差异 | `/root/g3/wpt-top3-screen-orientation.log` | 2 项差异 |
 | top3-screen-wake-lock | `screen-wake-lock/` | 19 | 19 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-screen-wake-lock.log` | 全过（`EXIT=0`） |
 | top3-credential-management | `credential-management/` | 16 | 16 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-credential-management.log` | 全过（`EXIT=0`） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 66122 | 58121 | 见各目录 | `/root/g3/wpt-*.log` | 合计 66122 测试、58121 as expected（87.9%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-webdriver | `webdriver/` | 699 | 251 | 447 项子测试差异 + 1 TIMEOUT（WebDriver/BiDi 部分实现） | `/root/g3/wpt-top3-webdriver.log` | 447 项子测试差异 + 1 TIMEOUT（WebDriver/BiDi 部分实现） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 66821 | 58372 | 见各目录 | `/root/g3/wpt-*.log` | 合计 66821 测试、58372 as expected（87.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
