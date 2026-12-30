@@ -79,7 +79,9 @@
 | top3-cookies | `cookies/` | 89 | 72 | 17 项差异 | `/root/g3/wpt-top3-cookies.log` | 17 项差异 |
 | top3-encoding-detection | `encoding-detection/` | 75 | 75 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-encoding-detection.log` | 全过（`EXIT=0`） |
 | top3-mimesniff | `mimesniff/` | 7 | 6 | 1 项差异 | `/root/g3/wpt-top3-mimesniff.log` | 1 项差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 64735 | 57205 | 见各目录 | `/root/g3/wpt-*.log` | 合计 64735 测试、57205 as expected（88.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-x-frame-options | `x-frame-options/` | 6 | 6 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-x-frame-options.log` | 全过（`EXIT=0`） |
+| top3-secure-contexts | `secure-contexts/` | 13 | 13 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-secure-contexts.log` | 全过（`EXIT=0`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 64754 | 57224 | 见各目录 | `/root/g3/wpt-*.log` | 合计 64754 测试、57224 as expected（88.4%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
