@@ -47,8 +47,12 @@
 | top2-navigation-api | `navigation-api/` | 534 | 10 | 524 项失败 | `/root/g3/wpt-top2-navigation-api.log` | 595.9s；Navigation API 未实现（`navigation` 对象/`navigate` 事件缺失） |
 | top2-service-workers | `service-workers/` | 336 | 67 | 269 项失败 | `/root/g3/wpt-top2-service-workers.log` | 7423.9s（约 2h，Service Worker 用例超时为主）；Servo 未实现 Service Worker |
 | top2-shadow-dom | `shadow-dom/` | 390 | 389 | 1 | `/root/g3/wpt-top2-shadow-dom.log` | 114.5s |
-| top2-mixed-content | `mixed-content/`（运行中 108/388） | 388（部分） | — | — | `/root/g3/wpt-top2-mixed-content.log` | 进行中 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 约 57591 | 约 51717 | 见各目录 | `/root/g3/wpt-*.log` | 合计约 5.76 万测试、约 5.17 万 as expected（约 90%）；`mixed-content` 与 `shadow-dom` 之后目录运行中/未跑 |
+| top2-mixed-content | `mixed-content/` | 388 | 366 | 22 项（媒体栈 CRASH 为主） | `/root/g3/wpt-top2-mixed-content.log` | 2837.0s；失败集中在 `video-tag`/`audio-tag`/`video-upgrade` 等媒体栈用例（CRASH）与部分 `autoupgrades` |
+| top2-scroll-animations | `scroll-animations/` | 288 | 25 | 263 项（TIMEOUT 为主） | `/root/g3/wpt-top2-scroll-animations.log` | 776.5s；Servo 未实现 Scroll-driven animations（`scroll-timeline`/`view-timeline` 相关用例超时） |
+| top2-speculation-rules | `speculation-rules/` | 551 | 30 | 521 项（TIMEOUT 为主） | `/root/g3/wpt-top2-speculation-rules.log` | 406.1s；Servo 未实现 Speculation Rules API（`<script type="speculationrules">`） |
+| top2-wasm | `wasm/` | 626 | 626 | 0 | `/root/g3/wpt-top2-wasm.log` | 194.3s，全过（`EXIT=0`） |
+| top2-webaudio | `webaudio/` | 358 | 350 | 8 项（媒体元素音源 CRASH + 多声道 TIMEOUT） | `/root/g3/wpt-top2-webaudio.log` | 584.8s；失败集中在 `mediaelementaudiosourcenode`（CRASH）与 `audiobuffersource-multi-channels`（TIMEOUT） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 59802 | 53114 | 见各目录 | `/root/g3/wpt-*.log` | 合计 59802 测试、53114 as expected（88.8%）；batch6 剩余 13 个目录（`wai-aria` 运行中，`trusted-types`/`web-animations`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
@@ -89,3 +93,7 @@
 | CSP 部分失败 | `content-security-policy/*`（923/958） | CSP 部分指令/报告行为差异 |
 | SVG / MathML / Shadow DOM | `svg`（1593/1594）、`mathml`（628/630）、`shadow-dom`（389/390） | 各 1–2 项边缘用例差异，整体通过率 >99% |
 | WebVTT 视频渲染 | `webvtt/rendering/*`（视频用例 TIMEOUT） | 媒体栈缺失（视频元素无法加载/播放） |
+| Scroll-driven animations 未实现 | `scroll-animations/*`（25/288） | Servo 未实现 `scroll-timeline`/`view-timeline`（相关用例 TIMEOUT） |
+| Speculation Rules 未实现 | `speculation-rules/*`（30/551） | Servo 未实现 Speculation Rules API（`<script type="speculationrules">` 不生效、错误事件不触发） |
+| WebAudio 媒体元素音源 | `webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/*`（CRASH）、`audiobuffersource-multi-channels.html`（TIMEOUT） | 媒体元素音源与多声道渲染栈缺失/超时 |
+| Mixed content 媒体升级 | `mixed-content/gen/*/video-tag`、`tentative/autoupgrades/*`（CRASH） | 媒体栈缺失；`autoupgrades` 部分用例行为差异 |
