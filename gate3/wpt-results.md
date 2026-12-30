@@ -94,7 +94,13 @@
 | top3-longtask-timing | `longtask-timing/` | 22 | 0 | 22 项失败（Long Tasks API 未实现） | `/root/g3/wpt-top3-longtask-timing.log` | 22 项失败（Long Tasks API 未实现） |
 | top3-scheduler | `scheduler/` | 118 | 0 | 118 项失败（Scheduler API 未实现） | `/root/g3/wpt-top3-scheduler.log` | 118 项失败（Scheduler API 未实现） |
 | top3-requestidlecallback | `requestidlecallback/` | 21 | 0 | 21 项失败（requestIdleCallback 未实现） | `/root/g3/wpt-top3-requestidlecallback.log` | 21 项失败（requestIdleCallback 未实现） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65590 | 57745 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65590 测试、57745 as expected（88.0%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-page-visibility | `page-visibility/` | 11 | 11 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-page-visibility.log` | 全过（`EXIT=0`） |
+| top3-page-lifecycle | `page-lifecycle/` | 6 | 1 | 5 项失败（Page Lifecycle 未实现） | `/root/g3/wpt-top3-page-lifecycle.log` | 5 项失败（Page Lifecycle 未实现） |
+| top3-compat | `compat/` | 41 | 41 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-compat.log` | 全过（`EXIT=0`） |
+| top3-quirks | `quirks/` | 55 | 55 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-quirks.log` | 全过（`EXIT=0`） |
+| top3-imagebitmap-renderingcontext | `imagebitmap-renderingcontext/` | 14 | 14 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-imagebitmap-renderingcontext.log` | 全过（`EXIT=0`） |
+| top3-fullscreen | `fullscreen/` | 102 | 102 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-fullscreen.log` | 全过（`EXIT=0`） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65819 | 57969 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65819 测试、57969 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
