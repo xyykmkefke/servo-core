@@ -100,7 +100,8 @@
 | top3-quirks | `quirks/` | 55 | 55 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-quirks.log` | 全过（`EXIT=0`） |
 | top3-imagebitmap-renderingcontext | `imagebitmap-renderingcontext/` | 14 | 14 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-imagebitmap-renderingcontext.log` | 全过（`EXIT=0`） |
 | top3-fullscreen | `fullscreen/` | 102 | 102 | 全过（`EXIT=0`） | `/root/g3/wpt-top3-fullscreen.log` | 全过（`EXIT=0`） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65819 | 57969 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65819 测试、57969 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
+| top3-picture-in-picture | `picture-in-picture/` | 18 | 2 | 16 项失败（Picture-in-Picture 未实现） | `/root/g3/wpt-top3-picture-in-picture.log` | 16 项失败（Picture-in-Picture 未实现） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 65837 | 57971 | 见各目录 | `/root/g3/wpt-*.log` | 合计 65837 测试、57971 as expected（88.1%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）运行中，日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
