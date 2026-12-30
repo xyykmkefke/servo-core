@@ -154,7 +154,21 @@
 | top4-webrtc-stats | `webrtc-stats/` | 11 | 2 | 9 项失败（WebRTC 未实现） | `/root/g3/wpt-top4-webrtc-stats.log` | 9 项失败（WebRTC 未实现） |
 | top4-webtransport | `webtransport/` | 151 | 0 | 151 项失败（WebTransport 未实现） | `/root/g3/wpt-top4-webtransport.log` | 151 项失败（WebTransport 未实现） |
 | top4-webusb | `webusb/` | 49 | 2 | 47 项失败（WebUSB 未实现） | `/root/g3/wpt-top4-webusb.log` | 47 项失败（WebUSB 未实现） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 69173 | 59027 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69173 测试、59027 as expected（85.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| top4-mediasession | `mediasession/` | 9 | 8 | 1 项差异 | `/root/g3/wpt-top4-mediasession.log` | 1 项差异 |
+| top4-permissions | `permissions/` | 19 | 19 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-permissions.log` | 全过（`EXIT=0`） |
+| top4-savedata | `savedata/` | 2 | 0 | 2 项失败（Save-Data 未实现） | `/root/g3/wpt-top4-savedata.log` | 2 项失败（Save-Data 未实现） |
+| top4-serial | `serial/` | 9 | 0 | 9 项失败（Web Serial 未实现） | `/root/g3/wpt-top4-serial.log` | 9 项失败（Web Serial 未实现） |
+| top4-server-timing | `server-timing/` | 10 | 1 | 9 项差异 | `/root/g3/wpt-top4-server-timing.log` | 9 项差异 |
+| top4-trust-tokens | `trust-tokens/` | 3 | 0 | 3 项失败（Trust Tokens 未实现） | `/root/g3/wpt-top4-trust-tokens.log` | 3 项失败（Trust Tokens 未实现） |
+| top4-ua-client-hints | `ua-client-hints/` | 4 | 0 | 4 项失败（UA Client Hints 未实现） | `/root/g3/wpt-top4-ua-client-hints.log` | 4 项失败（UA Client Hints 未实现） |
+| top4-urlpattern | `urlpattern/` | 30 | 30 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-urlpattern.log` | 全过（`EXIT=0`） |
+| top4-vibration | `vibration/` | 4 | 1 | 3 项失败（Vibration 未实现） | `/root/g3/wpt-top4-vibration.log` | 3 项失败（Vibration 未实现） |
+| top4-viewport | `viewport/` | 1 | 0 | 1 项失败 | `/root/g3/wpt-top4-viewport.log` | 1 项失败 |
+| top4-virtual-keyboard | `virtual-keyboard/` | 3 | 0 | 3 项失败（VirtualKeyboard 未实现） | `/root/g3/wpt-top4-virtual-keyboard.log` | 3 项失败（VirtualKeyboard 未实现） |
+| top4-visual-viewport | `visual-viewport/` | 21 | 21 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-visual-viewport.log` | 全过（`EXIT=0`） |
+| top4-window-management | `window-management/` | 5 | 4 | 1 项差异 | `/root/g3/wpt-top4-window-management.log` | 1 项差异 |
+| top4-xml | `xml/` | 33 | 18 | 15 项差异 | `/root/g3/wpt-top4-xml.log` | 15 项差异 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 69326 | 59129 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69326 测试、59129 as expected（85.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
