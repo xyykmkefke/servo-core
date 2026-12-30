@@ -38,6 +38,17 @@
 | css-transforms | `css/css-transforms` | 937 | 937 | 0 | `/root/g3/wpt-css-transforms.log` | 571.0s，全过（`EXIT=0`） |
 | css-rest | `css/` 其余 72 个目录（`CSS2`、`compositing`、`css-align` … `reference`，batch4） | 20910 | 16765 | 40 个目录 `EXIT=0`；失败集中在 `css-view-transitions`（30/558）、`css-typed-om`（13/412）、`css-highlight-api`（15/141）、`css-anchor-position`（82/555）、`css-contain`（266/605）、`css-counter-styles`（68/272）、`css-layout-api`（19/154）、`motion`（17/158）、`css-multicol`（317/727）、`css-ruby`（74/182）、`css-scroll-snap`（46/227）、`css-scroll-anchoring`（28/86）、`css-viewport`（41/155）、`css-masking`（348/598）、`css-break`（1129/1315）、`CSS2`（6352/6353） | `/root/g3/wpt-css4-*.log`（逐目录） | 72 个目录共 20910 测试、16765 as expected（80%）；`EXIT=0` 的 40 个目录：`css-align`、`css-animations`、`css-color-hdr`、`css-content`、`css-device-adapt`、`css-easing`、`css-env`、`css-font-loading`、`css-forms`、`css-gaps`、`css-image-animation`、`css-images`、`css-link-params`、`css-lists`、`css-logical`、`css-motion-path`、`css-navigation`、`css-nesting`、`css-paint-api`、`css-painting`、`css-position`、`css-properties-values-api`、`css-pseudo`、`css-shadow`、`css-style-attr`、`css-syntax`、`css-tables`、`css-transitions`、`css-values`、`css-will-change`、`css-zoom`、`cssom`、`cssom-view`、`fetching`、`fill-stroke`、`filter-effects`、`geometry`、`mediaqueries`、`printing`、`reference` |
 | css-total | `css/` 全部 86 个目录（14 代表 + 72 batch4） | 35148 | 30925 | 见上 | `/root/g3/wpt-css*.log` | 合计 35148 测试、30925 as expected（88%）；49 个目录 `EXIT=0` |
+| top-referrer-policy | `referrer-policy/` | 1483 | 1483 | 0 | `/root/g3/wpt-top-referrer-policy.log` | 10494.4s（约 2.9h，大量 iframe 用例），全过（`EXIT=0`） |
+| top-svg | `svg/` | 1594 | 1593 | 1 | `/root/g3/wpt-top-svg.log` | 1292.5s |
+| top-csp | `content-security-policy/` | 958 | 923 | 35 项失败 | `/root/g3/wpt-top-content-security-policy.log` | 1101.1s |
+| top-mathml | `mathml/` | 630 | 628 | 2 | `/root/g3/wpt-top-mathml.log` | 3718.1s |
+| top-webvtt | `webvtt/`（`rendering` 含视频用例，运行 129/328 后取消） | 328（部分） | — | 视频 cue 用例大量 TIMEOUT | `/root/g3/wpt-top-webvtt.log` | 视频渲染用例 4x 超时过慢，已取消并改跑 `webvtt/parsing` + `webvtt/api`（见下） |
+| top2-webvtt-parsing | `webvtt/parsing/` + `webvtt/api/` | 75 | 73 | 2 | `/root/g3/wpt-top2-webvtt-parsing.log` | 83.8s |
+| top2-navigation-api | `navigation-api/` | 534 | 10 | 524 项失败 | `/root/g3/wpt-top2-navigation-api.log` | 595.9s；Navigation API 未实现（`navigation` 对象/`navigate` 事件缺失） |
+| top2-service-workers | `service-workers/` | 336 | 67 | 269 项失败 | `/root/g3/wpt-top2-service-workers.log` | 7423.9s（约 2h，Service Worker 用例超时为主）；Servo 未实现 Service Worker |
+| top2-shadow-dom | `shadow-dom/` | 390 | 389 | 1 | `/root/g3/wpt-top2-shadow-dom.log` | 114.5s |
+| top2-mixed-content | `mixed-content/`（运行中 108/388） | 388（部分） | — | — | `/root/g3/wpt-top2-mixed-content.log` | 进行中 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 约 57591 | 约 51717 | 见各目录 | `/root/g3/wpt-*.log` | 合计约 5.76 万测试、约 5.17 万 as expected（约 90%）；`mixed-content` 与 `shadow-dom` 之后目录运行中/未跑 |
 
 ## 失败归因（初步）
 
@@ -73,3 +84,8 @@
 | Multicol / Ruby / Scroll snap / Scroll anchoring / Scrollbars / Viewport | `css-multicol`（317/727）、`css-ruby`（74/182）、`css-scroll-snap`（46/227）、`css-scroll-anchoring`（28/86）、`css-scrollbars`（19/57）、`css-viewport`（41/155） | 分栏/注音/滚动对齐与锚定/滚动条/视口单位子测试差异 |
 | Masking / Break | `css-masking`（348/598）、`css-break`（1129/1315） | SVG mask/clip 引用与分页/分栏断点差异 |
 | Exclusions / Parser API | `css-exclusions`（0/12）、`css-parser-api`（0/1） | 已废弃/未实现规范 |
+| Navigation API 未实现 | `navigation-api/*`（10/534） | Servo 未实现 Navigation API（`window.navigation`） |
+| Service Worker 未实现 | `service-workers/*`（67/336） | Servo 未实现 Service Worker（同 COEP credentialless 失败原因） |
+| CSP 部分失败 | `content-security-policy/*`（923/958） | CSP 部分指令/报告行为差异 |
+| SVG / MathML / Shadow DOM | `svg`（1593/1594）、`mathml`（628/630）、`shadow-dom`（389/390） | 各 1–2 项边缘用例差异，整体通过率 >99% |
+| WebVTT 视频渲染 | `webvtt/rendering/*`（视频用例 TIMEOUT） | 媒体栈缺失（视频元素无法加载/播放） |
