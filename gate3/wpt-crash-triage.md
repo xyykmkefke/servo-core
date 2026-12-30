@@ -80,3 +80,27 @@
 
 5. **下一步**：用 `./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --timeout-multiplier 4 --log-raw /tmp/<name>.log <单个用例>` 复现剩余「未复现」类（`.sub`/`.https.` 用例），抓取 panic 栈后再判断是否可在 `fork/*.patch` 内修复，或整理为上游 Servo issue。复现辅助脚本见 [`wpt-crash-repro.sh`](wpt-crash-repro.sh)。
 6. 媒体栈相关 181 条属 Servo 上游 `v0.9.0` 媒体管线缺失，不在本项目 fork 补丁范围内（fork 补丁只涉及渲染计数、Detached 语义、沙箱、进程轮换、预热池、macOS Seatbelt、受信任输入）。
+
+## 上游 issue #43998 状态（2026-12-31 查询）
+
+- **状态**：`CLOSED`（2026-04-08），标题 *Extremely slow when attaching detached nested shadow DOM*，标签 `I-perf-slow` / `C-has-manual-testcase`，4 条评论。
+- **根因**（webbeef 在评论中给出）：`ShadowRoot::bind_to_tree()` 用 `ShadowIncluding::Yes` 遍历，遇到嵌套 shadow host 时 `Element::bind_to_tree()` 又调用 `shadow_root.bind_to_tree()`，再次做 `ShadowIncluding::Yes` 遍历 → 指数级重复访问（最深层节点被 `bind_to_tree` 调用 `2^(N-1)` 次）。
+- **上游修复思路**：`traverse_preorder(ShadowIncluding::No)`（或在内层跳过遍历，只由最外层做 shadow-including 遍历）。
+- **本仓库 fork 现状**：fork 基于 `v0.9.0`（`d3c09dcb1`，2026-12 上游）；`/root/g0c/servo` 检出 `v0.9.0-8-g21bcc1547`，其中 `ShadowRoot::bind_to_tree` 仍是 `traverse_preorder(ShadowIncluding::No)` + 每层 `inner_context`，**没有**上游后续的 `context.is_shadow_tree == IsShadowTree::No` 守卫 → 999 层嵌套 shadow root 时 `Element::bind_to_tree → ShadowRoot::bind_to_tree → …` 递归 999 层，debug 构建 `Script#1` 线程栈溢出（`build-deep-detached-shadow-then-append-text.html` 的 EXIT=139）。
+- **fork 侧规避（已写补丁，待重编译验证）**：`fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`（`git diff` 格式，`git apply` 应用）：
+  - `components/script/dom/shadowroot/shadowroot.rs`：`bind_to_tree` 只在 `context.is_shadow_tree == IsShadowTree::No` 时遍历，且遍历改用 `ShadowIncluding::Yes`（嵌套 shadow tree 由最外层一次性迭代遍历，内层调用跳过遍历 → 递归深度有界）。
+  - `components/script/dom/element/element.rs`：`attachShadow` 里的 `BindContext::new(self.upcast(), IsShadowTree::No)`（新挂载的 shadow root 是独立顶层遍历）。
+  - 验证计划：`batch9` WPT 跑完后重编译 `/root/g0c/target-linux/debug/servoshell`，单用例复现 `shadow-dom/build-deep-detached-shadow-then-append-text.html` 期望 `EXIT=0`，并重跑 `shadow-dom/` 目录回归。
+
+## 挂起类用例的媒体栈证据（页面源码引用行）
+
+| 用例 | 证据 |
+| --- | --- |
+| `css/css-sizing/aspect-ratio/replaced-element-003.html` | L13 `<video src="support/2x2-green.webm" …>` |
+| `css/css-contain/contain-size-replaced-003a/b/c.html` | L20–25 `<video>` × 6（含 `src="support/white.webm"`），L29 `<audio controls>` |
+| `webvtt/api/VTTRegion/non-visible-cue-with-region.html` | L6 `<video></video>`，L10 `video.src = getVideoURI('/media/test')`，L17/22 `video.pause()`/`video.play()`，L24 `video.onended` |
+| `fetch/range/non-matching-range-response.html` | L14–16 `video.autoplay/muted/src`，L18 监听 `play` 事件 |
+| `webvtt/parsing/file-parsing/tests/header-regions.html` | WPT `CRASH` 记录同 `VTTRegion` 一类（`webvtt/rendering/header-regions.html` 路径不存在；实际为 parsing 子目录用例，依赖 WPT 服务器 `webvtt` 资源） |
+| `sandbox_002.htm`、`clip-path-scaled-video.html`、`fetch/security/dangling-markup/media.html`、`read-media/*` | 页面含 `<video>`/`<audio>`（见上文媒体栈 CRASH 表） |
+
+结论：6 个「挂起」用例中 5 个页面直接含 `<video>`/`<audio>` 并等待媒体事件（`loadedmetadata`/`play`/`ended`），在 Servo `v0.9.0` 媒体管线缺失下必然超时/无响应；剩 `header-regions` 为 `.sub`/服务器资源依赖类。
