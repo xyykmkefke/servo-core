@@ -19,7 +19,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 项目名 | servo-core · 面向管线级重构与人机共驾的多进程浏览器内核 |
-| 版本 | v1.0.0（2026-12-29） |
+| 版本 | v1.1.0（2026-12-30） |
 | 仓库位置 | `co-driving-browser/servo-core/`（独立仓库 `xyykmkefke/servo-core`） |
 | 状态 | Gate 0（0a/0b/0c）✔、Gate 1 ✔、Gate 3（B1–B18）✔ |
 | 交付形态 | Rust 核心库 Workspace（供 `human-shell` 静态链接）+ 独立沙箱内容子进程二进制 + 无窗口真实 Servo `WebView` 桥 `gate3/servo-bridge` |
