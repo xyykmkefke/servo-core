@@ -11,7 +11,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 机器 | ASUS 笔记本（Windows，x64） |
+| 机器 | Windows 笔记本（x64） |
 | 显卡 | Intel UHD Graphics（驱动 32.0.101.6790）+ NVIDIA GeForce RTX 4060 Laptop（32.0.15.9174）+ MuMu Virtual Display Adapter |
 | 工具链 | rustc / cargo 1.100.1，`x86_64-pc-windows-msvc`，VS 2022 BuildTools 14.44 + Windows SDK 10.0.26100（`vcvars64.bat` 环境） |
 | surfman | 0.14.0（与 Servo 0.9.0 的 `servo-paint-api 0.9.0` 同一版本；Windows 默认后端 = `wgl`，未开 `sm-angle`） |

@@ -1,5 +1,5 @@
 From dee1016a3c163965e698f27a9cd5cd23ac10cd66 Mon Sep 17 00:00:00 2001
-From: 2024903709 Deckard <xyy20060823@qq.com>
+From: Deckard <110240025+xyykmkefke@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 17:38:34 +0800
 Subject: [PATCH 2/3] gate0a P5: allow in-place surfman details replace on
  RenderingContext swap

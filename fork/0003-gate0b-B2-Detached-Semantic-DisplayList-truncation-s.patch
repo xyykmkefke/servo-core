@@ -1,5 +1,5 @@
 From a0d9025efedd32f476942c0586dc97f86a864f5b Mon Sep 17 00:00:00 2001
-From: 2024903709 Deckard <xyy20060823@qq.com>
+From: Deckard <110240025+xyykmkefke@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 23:07:50 +0800
 Subject: [PATCH 3/3] gate0b B2: Detached-Semantic DisplayList truncation +
  skip WebRender draw
