@@ -58,7 +58,8 @@
 | top2-web-animations | `web-animations/` | 208 | 97 | 1 ERROR + 2 FAIL + 23 TIMEOUT + 90 unexpected subtest | `/root/g3/wpt-top2-web-animations.log` | 484.1s；Web Animations 部分实现（时间线/合成/子测试差异） |
 | top2-webrtc | `webrtc/` | 271 | 16 | 255 项失败 | `/root/g3/wpt-top2-webrtc.log` | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
 | top2-upgrade-insecure-requests | `upgrade-insecure-requests/` | 194 | 188 | 6 项 | `/root/g3/wpt-top2-upgrade-insecure-requests.log` | 整体通过（96.9%） |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60760 | 53666 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60760 测试、53666 as expected（88.3%）；batch6 剩余 13 个目录（`custom-elements` 运行中，`html-ruby-extensions`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-custom-elements | `custom-elements/` | 227 | 225 | 2 项 | `/root/g3/wpt-top2-custom-elements.log` | 整体通过（99.1%） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 60987 | 53891 | 见各目录 | `/root/g3/wpt-*.log` | 合计 60987 测试、53891 as expected（88.4%）；batch6 剩余 13 个目录（`html-ruby-extensions` 运行中，`resource-timing`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`accname`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
