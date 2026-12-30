@@ -63,7 +63,8 @@
 | top2-resource-timing | `resource-timing/` | 176 | 174 | 2 项 | `/root/g3/wpt-top2-resource-timing.log` | 整体通过（98.9%） |
 | top2-core-aam | `core-aam/` | 1 | 0 | 1 项 | `/root/g3/wpt-top2-core-aam.log` | 1 个核心 AAM 映射用例差异 |
 | top2-accname | `accname/` | 22 | 14 | 8 项 | `/root/g3/wpt-top2-accname.log` | 可访问名称计算差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61270 | 54083 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61270 测试、54083 as expected（88.3%）；batch6 剩余 13 个目录（`webxr` 运行中，`permissions-policy`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
+| top2-webxr | `webxr/` | 182 | 68 | 114 项 | `/root/g3/wpt-top2-webxr.log` | WebXR 部分实现/差异（`navigator.xr` 支持不完整） |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-6） | 61452 | 54151 | 见各目录 | `/root/g3/wpt-*.log` | 合计 61452 测试、54151 as expected（88.1%）；batch6 剩余 13 个目录（`permissions-policy` 运行中，`client-hints`/`webrtc`/`upgrade-insecure-requests`/`custom-elements`/`html-ruby-extensions`/`resource-timing`/`core-aam`/`webxr`/`permissions-policy`/`client-hints`/`websockets`）运行中/未跑 |
 
 ## 失败归因（初步）
 
@@ -109,5 +110,6 @@
 | Web Animations 部分实现 | `web-animations/*`（97/208） | 时间线/合成/事件子测试差异（23 TIMEOUT、2 FAIL、1 ERROR、90 unexpected subtest） |
 | WebRTC 未实现 | `webrtc/*`（16/271） | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
 | HTML Ruby 扩展未实现 | `html-ruby-extensions/*`（4/84） | `rb`/`rtc`/`ruby-position` 等 Ruby 扩展未实现/差异 |
+| WebXR 部分实现 | `webxr/*`（68/182） | WebXR 设备/会话 API 支持不完整 |
 | WebAudio 媒体元素音源 | `webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/*`（CRASH）、`audiobuffersource-multi-channels.html`（TIMEOUT） | 媒体元素音源与多声道渲染栈缺失/超时 |
 | Mixed content 媒体升级 | `mixed-content/gen/*/video-tag`、`tentative/autoupgrades/*`（CRASH） | 媒体栈缺失；`autoupgrades` 部分用例行为差异 |
