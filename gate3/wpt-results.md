@@ -168,7 +168,7 @@
 | top4-visual-viewport | `visual-viewport/` | 21 | 21 | 全过（`EXIT=0`） | `/root/g3/wpt-top4-visual-viewport.log` | 全过（`EXIT=0`） |
 | top4-window-management | `window-management/` | 5 | 4 | 1 项差异 | `/root/g3/wpt-top4-window-management.log` | 1 项差异 |
 | top4-xml | `xml/` | 33 | 18 | 15 项差异 | `/root/g3/wpt-top4-xml.log` | 15 项差异 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-7） | 69326 | 59129 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69326 测试、59129 as expected（85.3%）；batch6 全部 23 个目录完成；batch7（剩余顶层目录）全部完成（`/root/g3/wpt-batch7.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-8） | 69326 | 59129 | 见各目录 | `/root/g3/wpt-*.log` | 合计 69326 测试、59129 as expected（85.3%）；batch6 全部 23 个目录完成；batch7 全部完成（`/root/g3/wpt-batch7.done`）；batch8（剩余顶层目录，61 个目录）全部完成（`/root/g3/wpt-batch8.done`），日志镜像到 `D:/capy-build/wpt-logs/` |
 
 ## 失败归因（初步）
 
