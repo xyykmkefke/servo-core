@@ -262,7 +262,28 @@
 | top5-webrtc-priority | `webrtc-priority/` | 2 | 0 | 2 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-priority.log` | 2 项差异（`EXIT=1`） |
 | top5-webrtc-svc | `webrtc-svc/` | 5 | 0 | 5 项差异（`EXIT=1`） | `/root/g3/wpt-top5-webrtc-svc.log` | 5 项差异（`EXIT=1`） |
 | top5-workers | `workers/` | 339 | 339 | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 | `/root/g3/wpt-top5-workers.log` | 全过（`EXIT=0`）；js-misc/dom 合集单独复跑，不重复计入累计 |
-| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-9） | 71113 | 59910 | 见各目录 | `/root/g3/wpt-*.log` | 合计 71113 测试、59910 as expected（84.2%）；batch6 全部 23 个目录完成；batch7 全部完成（`/root/g3/wpt-batch7.done`）；batch8（剩余顶层目录，61 个目录）全部完成（`/root/g3/wpt-batch8.done`），日志镜像到 `D:/capy-build/wpt-logs/` ；batch9（94 个目录，其中 14 个为 js-misc/dom 合集目录的单独复跑，不重复计入累计）全部完成（`/root/g3/wpt-batch9.done`），新增 80 个目录 1787 测试 / 781 as expected（复跑 14 个目录 3836 / 3794）；batch9 合计 5623 测试 / 4575 as expected（81.4%） |
+| top6-accessibility | `accessibility/` | 60 | 59 | 1 项差异（`EXIT=1`） | `/root/g3/wpt-top6-accessibility.log` | 1 项差异（`EXIT=1`） |
+| top6-acid | `acid/` | 3 | 3 | 全过（`EXIT=0`） | `/root/g3/wpt-top6-acid.log` | 全过（`EXIT=0`） |
+| top6-ai | `ai/` | 200 | 5 | 195 项差异（`EXIT=1`；`LanguageModel`/`Summarizer`/`Rewriter`/`Writer`/`Translator` 等 AI API 未定义） | `/root/g3/wpt-top6-ai.log` | 195 项差异（`EXIT=1`；`LanguageModel`/`Summarizer`/`Rewriter`/`Writer`/`Translator` 等 AI API 未定义） |
+| top6-background-sync | `background-sync/` | 3 | 0 | 3 项差异（`EXIT=1`；`SyncManager` 未定义） | `/root/g3/wpt-top6-background-sync.log` | 3 项差异（`EXIT=1`；`SyncManager` 未定义） |
+| top6-connection-allowlist | `connection-allowlist/` | 90 | 9 | 81 项差异（`EXIT=1`；`navigator.serviceWorker`/`RTCPeerConnection` 未实现 + fetch 拦截断言） | `/root/g3/wpt-top6-connection-allowlist.log` | 81 项差异（`EXIT=1`；`navigator.serviceWorker`/`RTCPeerConnection` 未实现 + fetch 拦截断言） |
+| top6-content-dpr | `content-dpr/` | 6 | 1 | 5 项差异（`EXIT=1`；`Content-DPR` 头处理与像素对比） | `/root/g3/wpt-top6-content-dpr.log` | 5 项差异（`EXIT=1`；`Content-DPR` 头处理与像素对比） |
+| top6-cookiestore | `cookiestore/` | 76 | 76 | 全过（`EXIT=0`） | `/root/g3/wpt-top6-cookiestore.log` | 全过（`EXIT=0`） |
+| top6-cssom | `cssom/` | 2 | 2 | 全过（`EXIT=0`） | `/root/g3/wpt-top6-cssom.log` | 全过（`EXIT=0`） |
+| top6-delegated-ink | `delegated-ink/` | 5 | 3 | 2 项差异（`EXIT=1`；`navigator.ink` 未实现） | `/root/g3/wpt-top6-delegated-ink.log` | 2 项差异（`EXIT=1`；`navigator.ink` 未实现） |
+| top6-dpub-aam | `dpub-aam/` | 1 | 0 | 1 项差异（`EXIT=1`；`doc-*` 角色映射为 `none`） | `/root/g3/wpt-top6-dpub-aam.log` | 1 项差异（`EXIT=1`；`doc-*` 角色映射为 `none`） |
+| top6-graphics-aria | `graphics-aria/` | 1 | 0 | 1 项差异（`EXIT=1`；`graphics-*` 角色未映射） | `/root/g3/wpt-top6-graphics-aria.log` | 1 项差异（`EXIT=1`；`graphics-*` 角色未映射） |
+| top6-installedapp | `installedapp/` | 2 | 0 | 2 项差异（`EXIT=1`；`InvalidStateError` 未抛出等） | `/root/g3/wpt-top6-installedapp.log` | 2 项差异（`EXIT=1`；`InvalidStateError` 未抛出等） |
+| top6-js-self-profiling | `js-self-profiling/` | 28 | 0 | 28 项差异（`EXIT=1`；`Profiler` 未定义） | `/root/g3/wpt-top6-js-self-profiling.log` | 28 项差异（`EXIT=1`；`Profiler` 未定义） |
+| top6-print | `print/` | 1 | 1 | 全过（`EXIT=0`） | `/root/g3/wpt-top6-print.log` | 全过（`EXIT=0`） |
+| top6-svg-aam | `svg-aam/` | 7 | 2 | 5 项差异（`EXIT=1`；`get_computed_label` 不支持 op + 角色映射） | `/root/g3/wpt-top6-svg-aam.log` | 5 项差异（`EXIT=1`；`get_computed_label` 不支持 op + 角色映射） |
+| top6-annotation-model | `annotation-model/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-annotation-model.log` | 无测试，不计入累计 |
+| top6-annotation-protocol | `annotation-protocol/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-annotation-protocol.log` | 无测试，不计入累计 |
+| top6-annotation-vocab | `annotation-vocab/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-annotation-vocab.log` | 无测试，不计入累计 |
+| top6-dpub-aria | `dpub-aria/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-dpub-aria.log` | 无测试，不计入累计 |
+| top6-graphics-aam | `graphics-aam/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-graphics-aam.log` | 无测试，不计入累计 |
+| top6-conformance-checkers | `conformance-checkers/` | 0 | 0 | 无 WPT 测试（harness `Unable to find any tests`，目录内为规范文档/非 testharness html，`EXIT=0`） | `/root/g3/wpt-top6-conformance-checkers.log` | 无测试，不计入累计 |
+| wpt-total | 全部已完成目录（dom / html / css / js-misc / batch5-10） | 71598 | 60071 | 见各目录 | `/root/g3/wpt-*.log` | 合计 71598 测试、60071 as expected（83.9%）；batch6 全部 23 个目录完成；batch7 全部完成（`/root/g3/wpt-batch7.done`）；batch8（剩余顶层目录，61 个目录）全部完成（`/root/g3/wpt-batch8.done`），日志镜像到 `D:/capy-build/wpt-logs/`；batch9（94 个目录，其中 14 个为 js-misc/dom 合集目录的单独复跑，不重复计入累计）全部完成（`/root/g3/wpt-batch9.done`），新增 80 个目录 1787 测试 / 781 as expected（复跑 14 个目录 3836 / 3794）；batch9 合计 5623 测试 / 4575 as expected（81.4%）；batch10（21 个剩余顶层目录，15 个有测试 + 6 个无 WPT 测试）全部完成（`/root/g3/wpt-batch10.done`），新增 485 测试 / 161 as expected（33.2%，集中在 `ai` 200/5、`connection-allowlist` 90/9、`js-self-profiling` 28/0） |
 
 ## 失败归因（初步）
 
@@ -376,3 +397,8 @@
 | Clear-Site-Data / Measure Memory / Idle Detection / Remote Playback | `clear-site-data/*`（3/15）、`measure-memory/*`（0/16）、`idle-detection/*`（7/12）、`remote-playback/*`（0/9） | 子测试差异/未实现（batch9） |
 | Web NFC / Badging / Keyboard Map / Video RVFC / Web Install / Subapps | `web-nfc/*`（1/11）、`badging/*`（0/8）、`keyboard-map/*`（0/8）、`video-rvfc/*`（0/8）、`web-install/*`（1/5）、`subapps/*`（1/8） | 未实现/差异（batch9） |
 | 其他小目录 | `fenced-frame/*`（6/9）、`web-based-payment-handler/*`（4/13）、`audio-output/*`（6/10）、`is-input-pending/*`（11/12）、`merchant-validation/*`（1/4）、`mst-content-hint/*`（0/4）、`payment-method-basic-card/*`（0/4）、`captured-mouse-events/*`（0/4）、`direct-sockets/*`（0/4）、`gpc/*`（0/7）、`eyedropper/*`（1/2）、`nav-tracking-mitigations/*`（0/2）、`hsts/*`（0/1）、`web-monetization/*`（0/1）、`contacts/*`（0/1）、`payment-method-id/*`（0/1） | 子测试差异/未实现（batch9） |
+| AI API 未实现（batch10） | `ai/*`（5/200） | `LanguageModel`/`Summarizer`/`Rewriter`/`Writer`/`Translator` 等内置 AI API 未定义（batch10） |
+| Service Worker / WebRTC 未实现（batch10） | `connection-allowlist/*`（9/90）、`background-sync/*`（0/3） | `navigator.serviceWorker` / `RTCPeerConnection` / `SyncManager` 未实现，connection-allowlist 的 fetch 拦截断言连带失败（batch10） |
+| Self Profiling 未实现（batch10） | `js-self-profiling/*`（0/28） | `Profiler` 未定义（batch10） |
+| Accessibility 角色映射差异（batch10） | `dpub-aam/*`（0/1）、`graphics-aria/*`（0/1）、`svg-aam/*`（2/7）、`accessibility/*`（59/60） | `doc-*`/`graphics-*` 角色映射为 `none`、`get_computed_label` 不支持 op、SVG-AAM 角色未映射（batch10） |
+| Installed App / Delegated Ink / Content-DPR（batch10） | `installedapp/*`（0/2）、`delegated-ink/*`（3/5）、`content-dpr/*`（1/6） | `InvalidStateError` 未抛出、`navigator.ink` 未实现、`Content-DPR` 头处理与像素对比差异（batch10） |
