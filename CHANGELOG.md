@@ -25,7 +25,7 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 - 新增 `docs/AGENT_INTEGRATION.md`（Agent 接入指南：环境变量、stdio JSON-RPC 2.0 / MCP 方法、方法域与错误码、人机共驾约定、实跑输出）与 `gate3/servo-bridge/agent_quickstart.py`（可运行示例，WSL2 实跑 `AGENT_QUICKSTART_OK`：Agent 白名单会话 → 真实 Servo 页面语义树（脱敏）→ click → 越域 `-32007` + `handoff.release` → `bg-cli` ingest/search 闭环）。
 - 新增 `fork/build-servoshell-linux.sh`（v0.9.0 + gate0c/gate1/gate3 + fork 0004/0005 的一键 Linux 构建脚本）。
-- `gate3/探针清单.md` 新增 §5「真实数据集验证」：真实 11 站抓取 → Spool 15 事件 / 29739 字节 → `bg-cli ingest events=15 visits=15`（623ms）、`verify OK`（2ms）、`rebuild 512ms`、`export 19 files`（3ms）、真实语料 `search` p50 1.6ms / p95 1.7ms；记录 `navigate` 在慢站提前返回 `HeadParsed` 与随后一页标题滞后现象。`fork/README.md` 补上游参考（servo/servo#44016、#44052、#43888）。
+- `gate3/探针清单.md` 新增 §5「真实数据集验证」：真实 11 站抓取 → Spool 15 事件 / 29739 字节 → `bg-cli ingest events=15 visits=15`（623ms）、`verify OK`（2ms）、`rebuild 512ms`、`export 19 files`（3ms）、真实语料 `search` p50 1.6ms / p95 1.7ms；记录 `navigate` 在慢站提前返回 `HeadParsed` 与随后一页标题滞后现象。`fork/README.md` 补上游参考（servo/servo#44016、#44052、#43888）与「Windows 侧重建记录」（v0.9.0 tarball + 全补丁链 `git apply`、c1b 排除 Cargo.lock、g3b webview.rs 手动合入、`MOZJS_ARCHIVE` 预编译 Spidermonkey 绕过 `mozjs_sys` 构建脚本的 curl/target 目录名问题；与 WSL fork 33 个改动文件 md5 一致）。
 
 ### Security
 

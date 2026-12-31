@@ -50,6 +50,15 @@ git apply < 0005-gate3-style-thread-stack-32mb.patch              # gate3 shadow
 
 （探针 crate `p6p7-probe` / `gate0b-probe` / `gate0b-shm-probe` 仍只在 `C:/tmp/g0-fork/`，没有进库。）
 
+## Windows 侧重建记录（2026-12-31，`shell-launch.exe` M5）
+
+- 基线：`gh api repos/servo/servo/tarball/d3c09dcb1 > D:/capy-build/servo-base.tar.gz`（166MB）→ 解压到 `D:/capy-build/g0-fork/servo`（`--strip-components=1`）；`webrender-patch` 复制到 `D:/capy-build/g0-fork/webrender-patch`。
+- 补丁：按上面顺序 `git apply` 全部 10 个补丁；差异点：
+  - `gate0c/c1b/c1b.patch` 需先 `awk '/^diff --git/{f=1} f'` 提取 diff，`git apply --exclude=Cargo.lock`（Windows 不启用 Linux 的 `libc` 依赖，Cargo.lock 由 cargo 自行补齐）。
+  - `gate1/g3b/g3b.patch` 在 Windows 上 `components/servo/webview.rs` 两处（`SecretString` import、`set_trusted_input_value` 方法）因与 0001 的 `set_rendering_context` 相邻上下文顺序不同无法直接 apply（WSL 侧 `git am` 是 3-way 合并），用 `--exclude=components/servo/webview.rs` 应用其余 hunk 后手动补这两处。
+  - 其余（0001–0003、c3、c4、c2、0004、0005、`gate3/zenith-content-worker.patch`）在 Windows 上均干净应用；完成后与 WSL fork 的 33 个改动文件 md5 逐一一致。
+- 构建：`MOZJS_ARCHIVE=D:/capy-build/mozjs-archive/libmozjs-x86_64-pc-windows-msvc.tar.gz`（`gh release download mozjs-sys-v153.8.0-0 -R servo/mozjs -p libmozjs-x86_64-pc-windows-msvc.tar.gz`）——`mozjs_sys` 构建脚本内置 `curl` 在 DNS 受限环境下失败后会回退源码构建，而 Windows 分支的 `cargo_target_dir` 要求 target 目录名必须叫 `target`（`build.rs:725` panic），指定预编译包即可绕过；`CARGO_TARGET_DIR=D:/capy-build/servo-target`、`CARGO_PROFILE_DEV_DEBUG=0`、`cargo build -j 2 --offline --config "patch.crates-io.servo.path='D:/capy-build/g0-fork/servo/components/servo'"`（Cargo 1.100 布局把 rlib 放在 `debug/build/<crate>/<hash>/out/`）。
+
 
 ## 上游参考（2026-12-31 调研）
 
