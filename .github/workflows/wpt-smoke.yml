@@ -41,7 +41,7 @@ jobs:
       - name: install uv
         run: curl -LsSf https://astral.sh/uv/install.sh | sh
 
-      - name: clone servo v0.9.0 + fork patches (incl. 0004/0005)
+      - name: clone servo v0.9.0 + fork patches (incl. 0004/0005/0006)
         run: |
           set -e
           git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
@@ -57,7 +57,8 @@ jobs:
           git apply ../gate3/zenith-content-worker.patch
           git apply ../fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch
           git apply ../fork/0005-gate3-style-thread-stack-32mb.patch
-          git log --oneline -6
+          git apply ../fork/0006-gate3-select-hide-control-on-blur.patch
+          git log --oneline -7
 
       - name: build servoshell (debug, debuginfo off)
         env:

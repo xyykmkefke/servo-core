@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reproducible Linux build of the fork-patched servoshell (v0.9.0 + gate0c/gate1/gate3 patches + fork 0004/0005).
+# Reproducible Linux build of the fork-patched servoshell (v0.9.0 + gate0c/gate1/gate3 patches + fork 0004/0005/0006).
 # Usage: bash servo-core/fork/build-servoshell-linux.sh [servo-checkout-dir] [target-dir]
 # Defaults: servo checkout = /root/g0c/servo, target = /root/g0c/target-linux, output binary copied to /root/g3/bin/servoshell.
 set -e
@@ -29,6 +29,9 @@ if ! git log --oneline -1 | grep -q "style thread stack"; then
   git apply "$REPO_ROOT/gate3/zenith-content-worker.patch"
   git apply "$REPO_ROOT/fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch"
   git apply "$REPO_ROOT/fork/0005-gate3-style-thread-stack-32mb.patch"
+fi
+if grep -q '!= \*"blur"' components/script/dom/html/form_controls/htmlselectelement.rs; then
+  git apply "$REPO_ROOT/fork/0006-gate3-select-hide-control-on-blur.patch"
 fi
 
 echo "start $(date -u +%H:%M:%S)  servo=$(git log --oneline -1)"
