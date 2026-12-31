@@ -121,7 +121,7 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 | Gate 3（B1–B18） | ✔ 通过 | [`gate3/探针清单.md`](gate3/探针清单.md) |
 
 - **测试规模**：`cargo test --workspace` **41 passed（Linux）/ 40 passed（Windows）**（`zenith-shm` 1 项 `cfg(target_os = "linux")`）；`chaos-suite` 5/5 PASS；`cargo fmt --check` 0 差异 / `cargo clippy -D warnings` 0 警告。
-- **CI**：`linux-tests.yml`（fmt + clippy + `cargo test --workspace --locked` + `chaos-suite`）、`windows-tests.yml`（Windows `cargo test --workspace --locked`）、`audit.yml`（`cargo audit`，每日 + 依赖变更触发）、`b14-macos-servo-bridge.yml`（补丁应用（含 fork `0004`/`0005`）+ `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）、`wpt-smoke.yml`（每日：构建带 fork 补丁的 `servoshell`，跑 `shadow-dom/` + `dom/collections`/`dom/abort`/`dom/traversal`）。
+- **CI**：`linux-tests.yml`（fmt + clippy + `cargo test --workspace --locked` + `chaos-suite`）、`windows-tests.yml`（Windows `cargo test --workspace --locked`）、`audit.yml`（`cargo audit`，每日 + 依赖变更触发）、`b14-macos-servo-bridge.yml`（补丁应用（含 fork `0004`/`0005`）+ `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）、`wpt-smoke.yml`（每日 18:00 UTC：构建带 fork 补丁的 `servoshell`，跑 `shadow-dom/` + `dom/collections`/`dom/abort`/`dom/traversal`；首次运行 success：`Ran 434 tests … 434 ran as expected`，run 52893756222）。
 - **真实 Servo 端到端**（WSL2、Windows 原生、macOS CI 均通过）：
   - `e2e_drive.py`：`navigate` Complete、语义树 19→21 节点、`clicked-by-step-action=True`、`spool.status next_seq=2`、`bg-cli ingest events=1 visits=1`（多进程 17→19 节点）。
   - `key_screenshot_e2e.py`：`Enter` 表单提交 `submitted.html?q=hello`、`Ctrl+a` → `keydown:a+ctrl`、800×600 PNG `non_blank_pixels=479171/480000`。
