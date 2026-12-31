@@ -75,7 +75,7 @@ jobs:
           echo "---- sem NODE lines: $(grep -c '^NODE ' ../out/sem.txt 2>/dev/null || echo 0)"
 
       - name: upload logs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: c2-macos-logs
