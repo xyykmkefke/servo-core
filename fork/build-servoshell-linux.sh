@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reproducible Linux build of the fork-patched servoshell (v0.9.0 + gate0c/gate1/gate3 patches + fork 0004/0005/0006).
+# Reproducible Linux build of the fork-patched servoshell (v0.9.0 + gate0c/gate1/gate3 patches + fork 0004/0005/0006/0007).
 # Usage: bash servo-core/fork/build-servoshell-linux.sh [servo-checkout-dir] [target-dir]
 # Defaults: servo checkout = /root/g0c/servo, target = /root/g0c/target-linux, output binary copied to /root/g3/bin/servoshell.
 set -e
@@ -32,6 +32,9 @@ if ! git log --oneline -1 | grep -q "style thread stack"; then
 fi
 if grep -q '!= \*"blur"' components/script/dom/html/form_controls/htmlselectelement.rs; then
   git apply "$REPO_ROOT/fork/0006-gate3-select-hide-control-on-blur.patch"
+fi
+if ! grep -q 'PIPELINE_EXIT_GC_THRESHOLD_BYTES' components/script/event_loop/script_thread.rs; then
+  git apply "$REPO_ROOT/fork/0007-gate3-script-gc-after-pipeline-exit.patch"
 fi
 
 echo "start $(date -u +%H:%M:%S)  servo=$(git log --oneline -1)"

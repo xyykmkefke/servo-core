@@ -121,3 +121,20 @@
 | `sandbox_002.htm`、`clip-path-scaled-video.html`、`fetch/security/dangling-markup/media.html`、`read-media/*` | 页面含 `<video>`/`<audio>`（见上文媒体栈 CRASH 表） |
 
 结论：6 个「挂起」用例中 5 个页面直接含 `<video>`/`<audio>` 并等待媒体事件（`loadedmetadata`/`play`/`ended`），在 Servo `v0.9.0` 媒体管线缺失下必然超时/无响应；剩 `header-regions` 为 `.sub`/服务器资源依赖类。
+
+## 非媒体 CRASH 复核（2027-01-01，issue #2 收尾）
+
+复现环境：`/root/g3/bin/servoshell`（fork v0.9.0 + 0004/0005/0006）；`SERVOSHELL_BIN=/root/g3/bin/servoshell PROCESSES=2 TIMEOUT_MULTIPLIER=4 ./wpt-run.sh triage2 <路径...>`，日志 `/root/g3/wpt-triage2.log`。
+
+| 用例 | 原记录 | 本次复核 |
+| --- | --- | --- |
+| `html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-nourl.html` | `wpt-html-rest` 1 次 `EXIT=139`（SIGSEGV，重跑通过） | harness 复跑按预期通过；另单独复跑 3 次全部 `EXIT=0`（`/root/g3/wpt-nourl{1,2,3}.log`）→ 间歇性 flaky，不再复现 |
+| `html/webappapis/dynamic-markup-insertion/document-write/contentType.window.js` | `wpt-html-subset` 0:57 挂起（`Browser not responding, setting status to CRASH`） | harness 复跑按预期通过（不再挂起） |
+| `html/semantics/forms/the-select-element/customizable-select/select-appearance-button-after-option.html` | `wpt-html-semantics` CRASH；独立运行 40s 超时 | harness 复跑按预期通过 |
+| `html/semantics/interestfor/interestfor-plain-inline-element.tentative.html` | `wpt-html-semantics` CRASH；独立运行 40s 超时 | harness 复跑按预期通过 |
+| `dom/nodes/NodeList-static-length-getter-tampered-indexOf-{1,2,3}.html` | `wpt-dom-nodes` 3 条 CRASH（debug 77s 超时） | `--timeout-multiplier 4` 复跑 3 个全过 |
+| `dom/xpath-evaluation-detached-nodes.html` | `wpt-dom-full` / `wpt-dom-rest` CRASH [expected TIMEOUT] | 仍为 `CRASH [expected TIMEOUT]`：WPT 元数据预期 TIMEOUT，runner 把超时归类为 CRASH，非新增崩溃 |
+
+结果：`Ran 7 tests finished in 205.5 seconds. • 6 ran as expected. • 1 tests crashed unexpectedly`（即上面的 `dom/xpath-evaluation-detached-nodes.html`）。
+
+结论（issue #2）：非媒体 CRASH 清单 31 条中，唯一确定性真实崩溃（shadow-dom 深树栈溢出）已由 fork 0004+0005 修复；其余挂起/偶发候选在 harness 复跑中全部按预期通过，未再出现挂起或 SIGSEGV；唯一残留的 `CRASH` 是 WPT 元数据预期 TIMEOUT 的 runner 归类差异。无新增需 fork 修复的崩溃。

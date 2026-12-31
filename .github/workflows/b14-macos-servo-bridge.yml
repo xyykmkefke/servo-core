@@ -15,7 +15,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: clone servo v0.9.0 + gate0c/gate1/gate3 patches (incl. 0004/0005/0006)
+      - name: clone servo v0.9.0 + gate0c/gate1/gate3 patches (incl. 0004/0005/0006/0007)
         run: |
           set -e
           git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
@@ -33,6 +33,7 @@ jobs:
           git apply ../fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch
           git apply ../fork/0005-gate3-style-thread-stack-32mb.patch
           git apply ../fork/0006-gate3-select-hide-control-on-blur.patch
+          git apply ../fork/0007-gate3-script-gc-after-pipeline-exit.patch
           git log --oneline -7
 
       - name: build servo-bridge (macOS)

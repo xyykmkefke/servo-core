@@ -932,6 +932,12 @@ fn main() {
 
     let mut prefs = servo::Preferences::default();
     prefs.accessibility_enabled = true;
+    if let Ok(v) = std::env::var("SERVO_BRIDGE_HISTORY_MAX") {
+        if let Ok(n) = v.parse::<i64>() {
+            prefs.session_history_max_length = n;
+            eprintln!("[servo-bridge] session_history_max_length={n}");
+        }
+    }
     let mut opts = servo::Opts::default();
     opts.multiprocess = multiprocess;
     opts.hard_fail = false;

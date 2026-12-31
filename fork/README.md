@@ -8,7 +8,7 @@
 
 **为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
 
-## 补丁清单（11 个）
+## 补丁清单（12 个）
 
 | # | 提交 | 是什么 | 文件 |
 | --- | --- | --- | --- |
@@ -23,6 +23,7 @@
 | 9 | `1973ee4eb`（WSL 本地） | gate3 shadow：`ShadowRoot::bind_to_tree` 只在 `context.is_shadow_tree == IsShadowTree::No` 时做 `ShadowIncluding::Yes` 遍历，`attachShadow` 以 `IsShadowTree::No` 新建上下文 → 999 层嵌套 shadow root 不再递归栈溢出（上游 servo/servo#43998 根因与修复思路，见 `../gate3/wpt-crash-triage.md`） | `0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch`（`git diff` 格式） |
 | 10 | `61bc13680`（WSL 本地） | gate3 shadow：`.cargo/config.toml` `SERVO_STYLE_THREAD_STACK_SIZE_KB` 8192 → 32768（配合第 9 条：单用例 `EXIT=0`、`shadow-dom/` 390/390；只打第 9 条时崩溃点移到 `StyleThread#1`） | `0005-gate3-style-thread-stack-32mb.patch`（`git diff` 格式） |
 | 11 | WSL/Windows 本地工作树 | gate3 **select**：`HTMLSelectElement::handle_event` 只在 `blur` 时调 `embedder_controls().hide_control()`（原条件 `!= "blur"` 让 `show_menu` 之后的 focus 事件立即把下拉控件隐藏，点击 `<select>` 无任何反应）；上游 `servo/servo` main 已把该条件改为 `== "blur"`（2026-12-31 经 raw.githubusercontent 核对） | `0006-gate3-select-hide-control-on-blur.patch`（`git diff` 格式） |
+| 12 | WSL/Windows 本地工作树 | gate3 **RSS / GC**：`ScriptThread::handle_exit_pipeline_msg` 在退出管线的收尾处，若 `JSGC_BYTES` 超过 8 MiB 就 `JS_GC(cx, GCReason::API)`。根因是每次导航都会在共享的 script thread / JS runtime 里新建 Window+Document（旧文档随会话历史淘汰后 `tear_down()`+`clear_js_runtime()` 已把引用清干净，GC 后存活堆只有 ~1.2–4.3 MiB），但 SpiderMonkey 的分配触发阈值要等 GC 堆涨到 ~37 MiB 才回收一次，于是 250–305 KB/次的旧文档在两次 GC 之间累积，表现为 RSS 线性上涨（1500 次导航 HWM 385 MiB、GC 后谷值 331→349 MiB 爬升）；补上 0007 后 1500 次导航 RSS 在 ~105 次时到 322 MiB 平台期、1500 次 325 MiB（HWM 325 MiB），1500 次导航耗时不变（30.5 s） | `0007-gate3-script-gc-after-pipeline-exit.patch`（`git diff` 格式） |
 
 前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）；第 9、10、11 个是 `git diff` 格式（`git apply` 应用）。
 
@@ -45,6 +46,7 @@ git am < ../gate1/g3b/g3b.patch            # G3b 原生 SetTrustedInputValue 入
 git apply < 0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch  # gate3 shadow 深树递归修复（在 G3b 之上）
 git apply < 0005-gate3-style-thread-stack-32mb.patch              # gate3 shadow 样式线程栈 32 MiB（在 0004 之上）
 git apply < 0006-gate3-select-hide-control-on-blur.patch          # gate3 select 只在 blur 时隐藏 embedder 下拉控件（在 0005 之上）
+git apply < 0007-gate3-script-gc-after-pipeline-exit.patch          # gate3 管线退出后按 GC 堆阈值主动回收（在 0006 之上）
 # webrender：
 #   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
 #   [patch.crates-io] webrender = { path = "../webrender-patch" }
@@ -66,6 +68,7 @@ git apply < 0006-gate3-select-hide-control-on-blur.patch          # gate3 select
 
 - `0004` 的思路与上游已合并 PR 一致：servo/servo#44016（`script: Reduce ShadowRoot::bind_to_tree complexity from O(2^N) to O(N)`，2026-04-08 merged，修 #43998）；另有 servo/servo#44052（`Skip clearing subtree layout boxes of detached element when attaching shadow to it`，2026-04-09 merged）。
 - `0005` 对应的上游背景：servo/servo#43888（把 Stylo 线程栈调到 8 MiB）；本 fork 在 debug 构建下再提到 32 MiB 才能跑通 999 层 shadow 嵌套用例。
-- `0004` + `0005` + `0006` 已加入 CI 补丁链：`b14-macos-servo-bridge.yml`、`wpt-smoke.yml` 与 `fork/build-servoshell-linux.sh` 都会在 v0.9.0 + 前序补丁上 `git apply` 这三个补丁（0004/0005 的 `git apply --check` 已验证干净，b14 的 clone+patches 步骤已在 GitHub Actions 通过；0006 在 WSL/Windows fork 上反向 `git apply --check -R` 通过，改动只有 `htmlselectelement.rs` 一行）。
+- `0004` + `0005` + `0006` + `0007` 已加入 CI 补丁链：`b14-macos-servo-bridge.yml`、`wpt-smoke.yml` 与 `fork/build-servoshell-linux.sh` 都会在 v0.9.0 + 前序补丁上 `git apply` 这四个补丁（0004/0005 的 `git apply --check` 已验证干净，b14 的 clone+patches 步骤已在 GitHub Actions 通过；0006 在 WSL/Windows fork 上反向 `git apply --check -R` 通过，改动只有 `htmlselectelement.rs` 一行）。
+- `0007` 的上游背景：Servo 在 `Runtime` 初始化时从 prefs 设置 SpiderMonkey GC 参数（`js_mem_gc_*`、`js_mem_max`），默认 `js_mem_gc_malloc_threshold_base_mb = 38`、堆增长因子 150%；实测调小 `js_mem_gc_malloc_threshold_base_mb`（38 → 8）不影响触发点（GC 仍在 ~37 MiB 才发生），故 0007 直接在管线退出路径按 `JSGC_BYTES > 8 MiB` 触发 `JS_GC(cx, GCReason::API)`（与 `internals.gc()` 走的 `TriggerGarbageCollection` 同一调用）。
 - `0006` 对应的上游修复：`servo/servo` main 分支 `components/script/dom/html/form_controls/htmlselectelement.rs` 的 `handle_event` 已写成 `*event.upcast::<Event>().type_() == *"blur"`（本 fork 在 v0.9.0 上改为同一写法）；升级上游基线时可删除此补丁。
 - 上游状态说明：这两个补丁是 **v0.9.0 之后的 fork 规避**；如上游 v0.9.x 后续版本包含 #44016/#44052，可在升级上游基线时删除对应补丁。

@@ -1,0 +1,24 @@
+diff --git a/components/script/event_loop/script_thread.rs b/components/script/event_loop/script_thread.rs
+index e3a433025..a6f149c1e 100644
+--- a/components/script/event_loop/script_thread.rs
++++ b/components/script/event_loop/script_thread.rs
+@@ -3350,6 +3350,19 @@ impl ScriptThread {
+         // or that have been dropped on other threads.
+         LivePromiseReferences::expensive_prune_dropped_promises();
+ 
++        // 0007: collect the JavaScript garbage left behind by the exited pipeline once the
++        // GC heap has grown past a small threshold. Without this, a session that keeps
++        // navigating only triggers a GC after tens of megabytes of unreachable DOM and
++        // script objects have piled up, which shows up as a steadily rising RSS.
++        const PIPELINE_EXIT_GC_THRESHOLD_BYTES: u32 = 8 * 1024 * 1024;
++        let gc_bytes = unsafe {
++            js::jsapi::JS_GetGCParameter(cx.raw_cx(), js::jsapi::JSGCParamKey::JSGC_BYTES)
++        };
++        if gc_bytes > PIPELINE_EXIT_GC_THRESHOLD_BYTES {
++            debug!("{pipeline_id}: Collecting garbage after pipeline exit ({gc_bytes} bytes)");
++            unsafe { JS_GC(cx, GCReason::API) };
++        }
++
+         debug!("{pipeline_id}: Finished pipeline exit");
+     }
+ 
