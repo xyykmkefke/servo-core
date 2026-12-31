@@ -15,7 +15,7 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ### CI
 
-- 新增 `release.yml`（tag `v*` / dispatch：ubuntu/windows/macos 构建 `browserd-mcp`/`pool-ctl`/`chaos-suite`/`mock-worker` release 二进制，打包 tar.gz/zip 并 `gh release upload` 挂到 GitHub Release）与 `coverage.yml`（`cargo llvm-cov --workspace --locked --lcov`，上传 `lcov.info`）。
+- 新增 `release.yml`（tag `v*` / dispatch：ubuntu/windows/macos 构建 `browserd-mcp`/`pool-ctl`/`chaos-suite`/`mock-worker` release 二进制，打包 tar.gz/zip 并 `gh release upload` 挂到 GitHub Release）与 `coverage.yml`（`cargo llvm-cov --workspace --locked --lcov --fail-under-lines 70`，上传 `lcov.info`）；coverage 首次 dispatch success，行覆盖 **72.6%（2667/3674）**，加门槛后 run 52900935715 success。
 - 新增 `windows-tests.yml`（`cargo test --workspace --locked` on windows-latest）、`audit.yml`（`cargo audit`，push/PR 依赖变更 + 每日 20:00 UTC cron）、`wpt-smoke.yml`（`workflow_dispatch` + 每日 18:00 UTC：克隆 servo v0.9.0 + fork 补丁（含 `0004`/`0005`）→ 构建 `servoshell`（`CARGO_PROFILE_DEV_DEBUG=0`）→ 跑 `shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。
 - `b14-macos-servo-bridge.yml` 补丁链加入 `fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch` 与 `fork/0005-gate3-style-thread-stack-32mb.patch`（已验证在 v0.9.0 + 前序补丁上 `git apply --check` 干净）；run 52893703794 **success**（11m29s）。
 - `wpt-smoke.yml` 首次运行 **success**（run 52893756222，17m13s）：`Ran 434 tests finished in 207.7 seconds. • 434 ran as expected.`（`shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。
