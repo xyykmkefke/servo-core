@@ -30,6 +30,8 @@ jobs:
           git am ../gate0c/c2/c2.patch
           git am ../gate1/g3b/g3b.patch
           git apply ../gate3/zenith-content-worker.patch
+          git apply ../fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch
+          git apply ../fork/0005-gate3-style-thread-stack-32mb.patch
           git log --oneline -6
 
       - name: build servo-bridge (macOS)

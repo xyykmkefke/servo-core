@@ -1,0 +1,81 @@
+name: wpt-smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *"
+
+jobs:
+  build-and-wpt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: install build dependencies (Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates ccache clang cmake curl g++ git gperf \
+            gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-tools \
+            libdbus-1-dev libegl1-mesa-dev libfreetype6-dev libges-1.0-dev \
+            libgl1-mesa-dri libgles2-mesa-dev libglib2.0-dev \
+            libgstreamer-plugins-bad1.0-dev libgstreamer-plugins-base1.0-dev \
+            libgstreamer-plugins-good1.0-dev libgstrtspserver-1.0-dev libharfbuzz-dev \
+            liblzma-dev libudev-dev libunwind-dev libvulkan1 libx11-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-0 \
+            libxkbcommon0 libxmu-dev libxmu6 llvm-dev m4 xorg-dev
+
+      - name: install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+
+      - name: clone servo v0.9.0 + fork patches (incl. 0004/0005)
+        run: |
+          set -e
+          git clone --depth 1 --branch v0.9.0 https://github.com/servo/servo.git servo
+          cd servo
+          git config user.email ci@local
+          git config user.name ci
+          awk '/^diff --git/{f=1} f' ../gate0c/c1b/c1b.patch > /tmp/c1b.diff
+          git apply --exclude=Cargo.lock /tmp/c1b.diff
+          git add -A && git commit -q -m "gate0c C1b"
+          git am ../gate0c/c3/c3.patch
+          git am ../gate0c/c4/c4.patch
+          git am ../gate1/g3b/g3b.patch
+          git apply ../gate3/zenith-content-worker.patch
+          git apply ../fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch
+          git apply ../fork/0005-gate3-style-thread-stack-32mb.patch
+          git log --oneline -6
+
+      - name: build servoshell (debug, debuginfo off)
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          set -e
+          cd servo
+          export PATH="$HOME/.local/bin:$PATH"
+          rustup show active-toolchain
+          cargo build --bin servoshell --features "bundled,harfrust,js_jit,multiprocess,gamepad" -j 4 2>&1 | tail -30
+          ls -la target/debug/servoshell
+
+      - name: run WPT subset (shadow-dom + small dom dirs)
+        run: |
+          set -e
+          cd servo
+          export PATH="$HOME/.local/bin:$PATH"
+          ./mach test-wpt --bin target/debug/servoshell --no-manifest-update \
+            --processes 2 --timeout-multiplier 4 \
+            shadow-dom/ dom/collections/ dom/abort/ dom/traversal/
