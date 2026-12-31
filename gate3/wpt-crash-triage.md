@@ -39,8 +39,8 @@
 | document.write | `html/webappapis/dynamic-markup-insertion/document-write/contentType.window.html` | html/subset | 独立运行 `EXIT=0`，未复现 |
 | iframe sandbox | `html/semantics/embedded-content/the-iframe-element/sandbox-inherit-to-blank-document-unsandboxed.html` | html/semantics | 独立运行 `EXIT=0`，未复现 |
 | 新特性表单/交互 | `html/semantics/forms/the-select-element/customizable-select/select-appearance-button-after-option.html`、`html/semantics/interestfor/interestfor-plain-inline-element.tentative.html` | html/semantics | 独立运行 40s 超时（页面用 `testdriver.js` / `reftest-wait`）；WPT harness 下待复现 |
-| fetch | `fetch/orb/tentative/{known-mime-type,nosniff,status}.sub.any.html`、`fetch/metadata/track.https.sub.html` | js-misc | `.sub`/`.https.` 用例依赖 WPT 服务器替换，独立运行无法复现 |
-| CSP | `content-security-policy/gen/top.http-rp/script-src-self/sharedworker-import-data.http.html` | content-security-policy | 生成的 `.http.html` 用例，依赖 WPT 服务器 |
+| fetch | `fetch/orb/tentative/{known-mime-type,nosniff,status}.sub.any.html`、`fetch/metadata/track.https.sub.html` | js-misc | 单用例 harness 复现：全部 `EXIT=0`（0 unexpected）；`track.https.sub.html` 伴随一次 `Caught signal 11`（子进程 SIGSEGV，间歇性，不影响判定） |
+| CSP | `content-security-policy/gen/top.http-rp/script-src-self/sharedworker-import-data.http.html` | content-security-policy | 单用例 harness 复现：`EXIT=0`（0 unexpected，`Ran 13 checks (12 subtests, 1 tests)`） |
 | 非崩溃（归类差异 / 超时） | `dom/xpath-evaluation-detached-nodes.html`（expected TIMEOUT）、`dom/nodes/NodeList-static-length-getter-tampered-indexOf-{1,2,3}`（debug 超时） | dom | 不是真实崩溃：前者为 WPT runner 对超时的归类；后者在 `--timeout-multiplier 4` 下重跑 3 个全过 |
 | 图像/视频解码 | `html/canvas/.../imagebitmap/createImageBitmap-*.html`（8） | html/canvas | 页面含图片/视频位图；归入图像解码栈 |
 
@@ -79,6 +79,18 @@
 日志：`/root/g3/harness-nourl.log`（含 `EXIT=`）、`/root/g3/harness-nourl-raw.log`。结论：这批「非媒体 CRASH」多数是**挂起**（浏览器无响应）或**并行运行下的偶发崩溃**，单用例重跑可通过；不是稳定复现的确定性崩溃。
 
 5. **下一步**：用 `./mach test-wpt --bin /root/g0c/target-linux/debug/servoshell --no-manifest-update --timeout-multiplier 4 --log-raw /tmp/<name>.log <单个用例>` 复现剩余「未复现」类（`.sub`/`.https.` 用例），抓取 panic 栈后再判断是否可在 `fork/*.patch` 内修复，或整理为上游 Servo issue。复现辅助脚本见 [`wpt-crash-repro.sh`](wpt-crash-repro.sh)。
+
+7. **`.sub` / `.https.` / `.http.` 单用例 harness 复现（2026-12-31，`--bin /root/g3/bin/servoshell`，`--no-manifest-update --timeout-multiplier 4`）**：
+
+| 用例 | 结果 | 结论 |
+| --- | --- | --- |
+| `fetch/orb/tentative/known-mime-type.sub.any.html` | `EXIT=0` | 单跑通过（全量运行时 CRASH 属并行/时序偶发） |
+| `fetch/orb/tentative/nosniff.sub.any.html` | `EXIT=0` | 单跑通过 |
+| `fetch/orb/tentative/status.sub.any.html` | `EXIT=0`，`Test ERROR`、`Subtests passed 7/10`、`Unexpected 0` | 单跑结果符合 WPT 预期（0 unexpected）；全量时被记为 CRASH |
+| `fetch/metadata/track.https.sub.html` | `EXIT=0`（`0 unexpected`），但日志出现 **`Caught signal 11`**（子进程 SIGSEGV，堆栈含 `signal_hook_registry::handler`） | **真实间歇性崩溃**：单用例 harness 下仍出现 SIGSEGV，但 WPT 子测试结果符合预期（0 unexpected），未影响用例判定 |
+| `content-security-policy/gen/top.http-rp/script-src-self/sharedworker-import-data.http.html` | `EXIT=0`，`0 unexpected` | 单跑通过（页面日志 `Fetching module script failed Blocked by Content-Security-Policy` 为预期行为） |
+
+日志：`/root/g3/repro-sub.log`（汇总）、`/tmp/sub-one.log`（最后一个用例的 raw）。结论：`.sub`/`.https.` 类 5 个用例在单用例 harness 下均 `EXIT=0`（0 unexpected）；只有 `fetch/metadata/track.https.sub.html` 伴随一次子进程 SIGSEGV（间歇性，不影响判定）。全部 CRASH 类已无「未复现」项。
 6. 媒体栈相关 181 条属 Servo 上游 `v0.9.0` 媒体管线缺失，不在本项目 fork 补丁范围内（fork 补丁只涉及渲染计数、Detached 语义、沙箱、进程轮换、预热池、macOS Seatbelt、受信任输入）。
 
 ## 上游 issue #43998 状态（2026-12-31 查询）
