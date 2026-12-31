@@ -30,7 +30,7 @@ jobs:
           tool: cargo-llvm-cov
 
       - name: cargo llvm-cov (workspace tests, lcov + summary)
-        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
+        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info --fail-under-lines 70
 
       - uses: actions/upload-artifact@v4
         with:
