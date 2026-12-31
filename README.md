@@ -49,9 +49,10 @@ servo-core/
 │   ├── REPRO.md             # 可复现命令与预期关键输出
 │   ├── servo-bridge/        # 无窗口真实 Servo WebView 桥（Rust）+ e2e 脚本（Python）
 │   └── *.patch              # fork 补丁（content-worker、Gate 0c C3 等）
-├── fork/                    # fork 补丁存档（v0.9.0 + gate0a-p6p7 + webrender 计数）
+├── fork/                    # fork 补丁存档（10 个：v0.9.0 + gate0a/0b/0c/1/3）+ build-servoshell-linux.sh
+├── docs/                    # ARCHITECTURE.md（架构图）、AGENT_INTEGRATION.md（Agent 接入指南）
 ├── tools/emit_spool.py      # 真实语义树 → Spool（契约三出口前置脱敏）
-├── .github/workflows/       # linux-tests.yml、b14-macos-servo-bridge.yml、c2-macos-servo.yml
+├── .github/workflows/       # linux-tests / windows-tests / audit / b14-macos-servo-bridge / c2-macos-servo / wpt-smoke
 ├── Cargo.toml / Cargo.lock
 ├── CHANGELOG.md / LICENSE / NOTICE
 └── 立项说明书.md
@@ -119,8 +120,8 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 | Gate 1（G1–G5） | ✔ 通过 | [`gate1/探针清单.md`](gate1/探针清单.md) |
 | Gate 3（B1–B18） | ✔ 通过 | [`gate3/探针清单.md`](gate3/探针清单.md) |
 
-- **测试规模**：`cargo test --workspace` 33 passed（Windows）/ 34 passed（Linux，含 `mask_secrets_matrix`、`memfd` 双映射、`zenith-arbiter` 7 个）；`chaos-suite` 5/5 PASS。
-- **CI**：`linux-tests.yml`（`cargo test --workspace --locked`）、`b14-macos-servo-bridge.yml`（补丁应用 + `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）。
+- **测试规模**：`cargo test --workspace` **41 passed（Linux）/ 40 passed（Windows）**（`zenith-shm` 1 项 `cfg(target_os = "linux")`）；`chaos-suite` 5/5 PASS；`cargo fmt --check` 0 差异 / `cargo clippy -D warnings` 0 警告。
+- **CI**：`linux-tests.yml`（fmt + clippy + `cargo test --workspace --locked` + `chaos-suite`）、`windows-tests.yml`（Windows `cargo test --workspace --locked`）、`audit.yml`（`cargo audit`，每日 + 依赖变更触发）、`b14-macos-servo-bridge.yml`（补丁应用（含 fork `0004`/`0005`）+ `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）、`wpt-smoke.yml`（每日：构建带 fork 补丁的 `servoshell`，跑 `shadow-dom/` + `dom/collections`/`dom/abort`/`dom/traversal`）。
 - **真实 Servo 端到端**（WSL2、Windows 原生、macOS CI 均通过）：
   - `e2e_drive.py`：`navigate` Complete、语义树 19→21 节点、`clicked-by-step-action=True`、`spool.status next_seq=2`、`bg-cli ingest events=1 visits=1`（多进程 17→19 节点）。
   - `key_screenshot_e2e.py`：`Enter` 表单提交 `submitted.html?q=hello`、`Ctrl+a` → `keydown:a+ctrl`、800×600 PNG `non_blank_pixels=479171/480000`。
@@ -152,6 +153,8 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 ## 参考与致谢
 
 - 架构图（控制面 / SHM / 内容进程 / Spool → 图谱数据流）：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+- Agent 接入指南（stdio JSON-RPC / MCP、方法域、错误码、可运行示例）：[`docs/AGENT_INTEGRATION.md`](docs/AGENT_INTEGRATION.md) + [`gate3/servo-bridge/agent_quickstart.py`](gate3/servo-bridge/agent_quickstart.py)。
+- 可复现构建：`bash fork/build-servoshell-linux.sh`（v0.9.0 + 补丁 → `servoshell`）。
 - 致谢：[Servo](https://servo.org/)（引擎核心，派生补丁见 `NOTICE`）、[Web Platform Tests](https://github.com/web-platform-tests/wpt)（结果见 `gate3/wpt-results.md`）、[AccessKit](https://accesskit.dev/)、[surfman](https://github.com/servo/surfman)、[WebRender](https://github.com/servo/webrender)、[jieba-rs](https://github.com/messense/jieba-rs)。
 
 ## 许可证

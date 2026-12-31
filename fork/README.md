@@ -49,3 +49,11 @@ git apply < 0005-gate3-style-thread-stack-32mb.patch              # gate3 shadow
 ```
 
 （探针 crate `p6p7-probe` / `gate0b-probe` / `gate0b-shm-probe` 仍只在 `C:/tmp/g0-fork/`，没有进库。）
+
+
+## 上游参考（2026-12-31 调研）
+
+- `0004` 的思路与上游已合并 PR 一致：servo/servo#44016（`script: Reduce ShadowRoot::bind_to_tree complexity from O(2^N) to O(N)`，2026-04-08 merged，修 #43998）；另有 servo/servo#44052（`Skip clearing subtree layout boxes of detached element when attaching shadow to it`，2026-04-09 merged）。
+- `0005` 对应的上游背景：servo/servo#43888（把 Stylo 线程栈调到 8 MiB）；本 fork 在 debug 构建下再提到 32 MiB 才能跑通 999 层 shadow 嵌套用例。
+- `0004` + `0005` 已加入 CI 补丁链：`b14-macos-servo-bridge.yml` 与 `wpt-smoke.yml` 都会在 v0.9.0 + 前序补丁上 `git apply` 这两个补丁（本地 `git apply --check` 已验证干净；b14 的 clone+patches 步骤已在 GitHub Actions 通过）。
+- 上游状态说明：这两个补丁是 **v0.9.0 之后的 fork 规避**；如上游 v0.9.x 后续版本包含 #44016/#44052，可在升级上游基线时删除对应补丁。

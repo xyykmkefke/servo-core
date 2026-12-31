@@ -4,6 +4,17 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ## Unreleased
 
+### CI
+
+- 新增 `windows-tests.yml`（`cargo test --workspace --locked` on windows-latest）、`audit.yml`（`cargo audit`，push/PR 依赖变更 + 每日 20:00 UTC cron）、`wpt-smoke.yml`（`workflow_dispatch` + 每日 18:00 UTC：克隆 servo v0.9.0 + fork 补丁（含 `0004`/`0005`）→ 构建 `servoshell`（`CARGO_PROFILE_DEV_DEBUG=0`）→ 跑 `shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。
+- `b14-macos-servo-bridge.yml` 补丁链加入 `fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch` 与 `fork/0005-gate3-style-thread-stack-32mb.patch`（已验证在 v0.9.0 + 前序补丁上 `git apply --check` 干净）。
+
+### Docs
+
+- 新增 `docs/AGENT_INTEGRATION.md`（Agent 接入指南：环境变量、stdio JSON-RPC 2.0 / MCP 方法、方法域与错误码、人机共驾约定、实跑输出）与 `gate3/servo-bridge/agent_quickstart.py`（可运行示例，WSL2 实跑 `AGENT_QUICKSTART_OK`：Agent 白名单会话 → 真实 Servo 页面语义树（脱敏）→ click → 越域 `-32007` + `handoff.release` → `bg-cli` ingest/search 闭环）。
+- 新增 `fork/build-servoshell-linux.sh`（v0.9.0 + gate0c/gate1/gate3 + fork 0004/0005 的一键 Linux 构建脚本）。
+- `gate3/探针清单.md` 新增 §5「真实数据集验证」：真实 11 站抓取 → Spool 15 事件 / 29739 字节 → `bg-cli ingest events=15 visits=15`（623ms）、`verify OK`（2ms）、`rebuild 512ms`、`export 19 files`（3ms）、真实语料 `search` p50 1.6ms / p95 1.7ms；记录 `navigate` 在慢站提前返回 `HeadParsed` 与随后一页标题滞后现象。`fork/README.md` 补上游参考（servo/servo#44016、#44052、#43888）。
+
 ### Security
 
 - `mask_secrets` 扩展：引号包裹的 `password`/`token` 值、`secret` / `api_key` / `apikey` / `access_token` / `refresh_token` / `client_secret`、`Basic` 认证、独立 JWT、邮箱、手机号；`mask_secrets_matrix` 追加 10 组用例（29 passed 不变，断言在既有测试内）。
