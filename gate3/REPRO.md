@@ -134,7 +134,7 @@ python3 perf_baseline.py
 
 预期：各站 `load_status=Complete` 并记录 `title`/`semantic_nodes`/登录或挑战标记；性能基线 `navigate p50 244.1ms / p95 6079.1ms`、`semantic.get_tree p50 1700.0ms / p95 6471.9ms`（5 站 × 3 次）。日志：`/root/g3/perf-baseline.log`、`/root/g3/site-baseline-8.log`。
 
-复跑记录（2026-12-31，PLAN-15H-3，WSL2 Xvfb）：6 个 e2e 脚本 + 5 个真实站点流程 + `perf_baseline.py`（`navigate p50 475.4ms / p95 1615.2ms`、`semantic.get_tree p50 6042.4ms / p95 8855.1ms`）+ `site_baseline.py`（8 站 `EXIT=0`，wikipedia/HN 本机 DNS 污染 `Error loading page`）全部 `EXIT=0`，日志 `/root/g3/sec42.log`、`/root/g3/e2e-sec41.log`。
+复跑记录（2026-12-31，第三个 15 小时，WSL2 Xvfb）：6 个 e2e 脚本 + 5 个真实站点流程 + `perf_baseline.py`（`navigate p50 475.4ms / p95 1615.2ms`、`semantic.get_tree p50 6042.4ms / p95 8855.1ms`）+ `site_baseline.py`（8 站 `EXIT=0`，wikipedia/HN 本机 DNS 污染 `Error loading page`）全部 `EXIT=0`，日志 `/root/g3/sec42.log`、`/root/g3/e2e-sec41.log`。
 
 复跑记录（2026-12-29，WSL2 Xvfb）：网络恢复后 6/8 站正常（`docs.rs` `Docs.rs` 440 节点、`baidu.com` 847、`bing.com` 496、`example.com` 523、`developer.mozilla.org` 2143、`demo.guru99.com` `Login Page` 411），`wikipedia.org` 与 `news.ycombinator.com` 本机网络 curl 15s 超时不可达（`Error loading page`）；`perf_baseline.py`：`navigate p50=444.0ms / p95=1622.9ms`（min 49.7 / max 5052.6）、`semantic.get_tree p50=5369.3ms / p95=8303.3ms`（min 542.2 / max 10129.7）。首次复跑时因网络抖动 + 并发 WPT 出现 `docs.rs` 3 次 30s 超时与 4 站 `Error loading page`；详见 `探针清单.md` §3。
 
