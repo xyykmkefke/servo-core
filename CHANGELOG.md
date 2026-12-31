@@ -11,7 +11,8 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
   - 无障碍树更新按导航代次（`nav_gen`）打标并在 `semantic.get_tree` 中过滤；页面未 `Complete` 时返回空节点 + `complete=false`，避免把上一页的语义树当成本页内容。
   - `browserd-mcp` `navigate` / `semantic.get_tree` 结果透传 `complete` / `timed_out` 字段（`bin/browserd-mcp/src/lib.rs`）。
   - 回归脚本 `gate3/servo-bridge/navigate_wait_e2e.py`（快页 → 延迟 3s 慢页 → 快页 → 同 URL 重载）：`NAVWAIT_OK`（慢页 `dt=3.1s`、`complete=True`、标题/正文正确；下一页不再回填）。真实站点复核（`C:/tmp/real-nav-check.py`，MDN → servo.org → practicetestautomation → example.com → iana）：`REALNAV_OK`，4 站 `Complete`（MDN 1.9s、practicetest 1.7s、example 1.4s、iana 4.1s），servo.org 在 25s 超时返回 `HeadParsed/complete=false/nodes=0` 可重试状态，下一站 practicetestautomation 标题与正文正确（`Test Login | Practice Test Automation`，479 节点）。`agent_quickstart.py` 复跑 `AGENT_QUICKSTART_OK`。
-  - 长时稳定性基线脚本 `gate3/servo-bridge/soak.py`（循环 navigate + semantic.get_tree，采样 RSS/错误数）：120s 69 轮 0 错误，`browserd-mcp` RSS 7080→7416KB（max 7416KB），`servo-bridge` RSS 308760→329620KB（max 329892KB，约 +21MB/2min，记录为后续观察项）。
+  - 长时稳定性基线脚本 `gate3/servo-bridge/soak.py`（循环 navigate + semantic.get_tree，采样 RSS/错误数与时间线；`SOAK_NAVIGATE=0` 可只跑 semantic）：120s 69 轮 0 错误，`browserd-mcp` RSS 7080→7416KB（max 7416KB），`servo-bridge` RSS 308760→329620KB（max 329892KB，约 +21MB/2min）。
+  - **RSS 增长归因（2026-12-31）**：三组对照 —— E2 仅 `semantic.get_tree`（`SOAK_NAVIGATE=0`，120.7s / 79 轮）：`bridge` RSS 恒为 301204KB（0 增长）；E1 每轮 `navigate`（300.6s / 177 轮）：`bridge` RSS 302248→356568KB（约 +54MB，线性、无平台期，≈305KB/轮）；E3 每轮 `navigate` 但跳过 JS 文本回读（`BRIDGE_NO_JS=1` 实验构建，121.0s / 68 轮）：`bridge` RSS 305104→325948KB（≈306KB/轮，与 E1 一致）。结论：增长与导航次数成正比（≈250–305KB/次 `webview.load()`），与 `semantic.get_tree`、JS 回读、`updates` 缓存无关，定位在 Servo `WebView::load()` 重载路径（上游）而非 servo-bridge 胶水层；`browserd-mcp` RSS 基本平稳（+0.3–0.6MB/2min）。未做上游修复，作为长时运行观察项记录。
 
 ### CI
 

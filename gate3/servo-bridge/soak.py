@@ -32,6 +32,7 @@ HUMAN = os.environ.get("BROWSERD_HUMAN_TOKEN", "human-socketpair-token")
 SECONDS = float(os.environ.get("SOAK_SECONDS", "120"))
 INTERVAL = float(os.environ.get("SOAK_INTERVAL", "1.0"))
 OUT = os.environ.get("SOAK_OUT", "")
+NAVIGATE = os.environ.get("SOAK_NAVIGATE", "1") != "0"
 
 shutil.rmtree(ROOT, ignore_errors=True)
 os.makedirs(os.path.join(ROOT, "www"), exist_ok=True)
@@ -115,23 +116,25 @@ errors = 0
 nodes_last = 0
 max_rss = {"mcp": 0, "bridge": 0}
 rss_samples = []
+timeline = []
 start = time.time()
 next_report = start + 10.0
 
 while time.time() - start < SECONDS:
-    r = call(
-        "navigate",
-        {
-            "_capability_token": HUMAN,
-            "session_id": session,
-            "url": PAGE_URL,
-            "lease_epoch": 1,
-            "request_id": f"n{cycles}",
-        },
-    )
-    if not ok(r):
-        errors += 1
-        print(f"[soak] cycle {cycles} navigate failed: {json.dumps(r)[:300]}")
+    if NAVIGATE or cycles == 0:
+        r = call(
+            "navigate",
+            {
+                "_capability_token": HUMAN,
+                "session_id": session,
+                "url": PAGE_URL,
+                "lease_epoch": 1,
+                "request_id": f"n{cycles}",
+            },
+        )
+        if not ok(r):
+            errors += 1
+            print(f"[soak] cycle {cycles} navigate failed: {json.dumps(r)[:300]}")
     r2 = call("semantic.get_tree", {"_capability_token": HUMAN, "session_id": session})
     if not ok(r2):
         errors += 1
@@ -149,6 +152,14 @@ while time.time() - start < SECONDS:
             f"[soak] t={now - start:.0f}s cycles={cycles} errors={errors} nodes={nodes_last} "
             f"rss_mcp={snap.get('mcp', 0)}KB rss_bridge={snap.get('bridge', 0)}KB",
             flush=True,
+        )
+        timeline.append(
+            {
+                "t": round(now - start, 1),
+                "cycles": cycles,
+                "mcp_kb": snap.get("mcp", 0),
+                "bridge_kb": snap.get("bridge", 0),
+            }
         )
         next_report = now + 10.0
     time.sleep(INTERVAL)
@@ -175,6 +186,8 @@ summary = {
     "rss_kb_first": first,
     "rss_kb_last": last,
     "rss_kb_max": max_rss,
+    "rss_timeline": timeline,
+    "navigate_each_cycle": NAVIGATE,
     "page_url": PAGE_URL,
 }
 if OUT:
