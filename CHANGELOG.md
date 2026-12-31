@@ -4,8 +4,18 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ## Unreleased
 
+### Fixed
+
+- **`servo-bridge` `navigate` 等待策略（慢站提前返回 / 下一页回填上一页）**：`gate3/servo-bridge/src/main.rs`
+  - 等待条件由「`delegate.complete && frames >= 2`（`frames` 为累计值）」改为：新导航开始后必须观察到 `Loading`/`HeadParsed` 等进度事件（`saw_progress`）、`webview.load_status()` 为 `Complete`、本次导航新增 ≥2 帧，且 URL 已变化/等于目标/见到进度事件；25s 超时返回 `complete=false, timed_out=true`（可重试状态），不再把上一页的 `Complete` 当成新页完成。
+  - 无障碍树更新按导航代次（`nav_gen`）打标并在 `semantic.get_tree` 中过滤；页面未 `Complete` 时返回空节点 + `complete=false`，避免把上一页的语义树当成本页内容。
+  - `browserd-mcp` `navigate` / `semantic.get_tree` 结果透传 `complete` / `timed_out` 字段（`bin/browserd-mcp/src/lib.rs`）。
+  - 回归脚本 `gate3/servo-bridge/navigate_wait_e2e.py`（快页 → 延迟 3s 慢页 → 快页 → 同 URL 重载）：`NAVWAIT_OK`（慢页 `dt=3.1s`、`complete=True`、标题/正文正确；下一页不再回填）。真实站点复核（`C:/tmp/real-nav-check.py`，MDN → servo.org → practicetestautomation → example.com → iana）：`REALNAV_OK`，4 站 `Complete`（MDN 1.9s、practicetest 1.7s、example 1.4s、iana 4.1s），servo.org 在 25s 超时返回 `HeadParsed/complete=false/nodes=0` 可重试状态，下一站 practicetestautomation 标题与正文正确（`Test Login | Practice Test Automation`，479 节点）。`agent_quickstart.py` 复跑 `AGENT_QUICKSTART_OK`。
+  - 长时稳定性基线脚本 `gate3/servo-bridge/soak.py`（循环 navigate + semantic.get_tree，采样 RSS/错误数）：120s 69 轮 0 错误，`browserd-mcp` RSS 7080→7416KB（max 7416KB），`servo-bridge` RSS 308760→329620KB（max 329892KB，约 +21MB/2min，记录为后续观察项）。
+
 ### CI
 
+- 新增 `release.yml`（tag `v*` / dispatch：ubuntu/windows/macos 构建 `browserd-mcp`/`pool-ctl`/`chaos-suite`/`mock-worker` release 二进制，打包 tar.gz/zip 并 `gh release upload` 挂到 GitHub Release）与 `coverage.yml`（`cargo llvm-cov --workspace --locked --lcov`，上传 `lcov.info`）。
 - 新增 `windows-tests.yml`（`cargo test --workspace --locked` on windows-latest）、`audit.yml`（`cargo audit`，push/PR 依赖变更 + 每日 20:00 UTC cron）、`wpt-smoke.yml`（`workflow_dispatch` + 每日 18:00 UTC：克隆 servo v0.9.0 + fork 补丁（含 `0004`/`0005`）→ 构建 `servoshell`（`CARGO_PROFILE_DEV_DEBUG=0`）→ 跑 `shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。
 - `b14-macos-servo-bridge.yml` 补丁链加入 `fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch` 与 `fork/0005-gate3-style-thread-stack-32mb.patch`（已验证在 v0.9.0 + 前序补丁上 `git apply --check` 干净）；run 52893703794 **success**（11m29s）。
 - `wpt-smoke.yml` 首次运行 **success**（run 52893756222，17m13s）：`Ran 434 tests finished in 207.7 seconds. • 434 ran as expected.`（`shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。

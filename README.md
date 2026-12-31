@@ -52,7 +52,7 @@ servo-core/
 ├── fork/                    # fork 补丁存档（10 个：v0.9.0 + gate0a/0b/0c/1/3）+ build-servoshell-linux.sh
 ├── docs/                    # ARCHITECTURE.md（架构图）、AGENT_INTEGRATION.md（Agent 接入指南）
 ├── tools/emit_spool.py      # 真实语义树 → Spool（契约三出口前置脱敏）
-├── .github/workflows/       # linux-tests / windows-tests / audit / b14-macos-servo-bridge / c2-macos-servo / wpt-smoke
+├── .github/workflows/       # linux-tests / windows-tests / audit / coverage / release / b14-macos-servo-bridge / c2-macos-servo / wpt-smoke
 ├── Cargo.toml / Cargo.lock
 ├── CHANGELOG.md / LICENSE / NOTICE
 └── 立项说明书.md
@@ -121,7 +121,7 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 | Gate 3（B1–B18） | ✔ 通过 | [`gate3/探针清单.md`](gate3/探针清单.md) |
 
 - **测试规模**：`cargo test --workspace` **41 passed（Linux）/ 40 passed（Windows）**（`zenith-shm` 1 项 `cfg(target_os = "linux")`）；`chaos-suite` 5/5 PASS；`cargo fmt --check` 0 差异 / `cargo clippy -D warnings` 0 警告。
-- **CI**：`linux-tests.yml`（fmt + clippy + `cargo test --workspace --locked` + `chaos-suite`）、`windows-tests.yml`（Windows `cargo test --workspace --locked`）、`audit.yml`（`cargo audit`，每日 + 依赖变更触发）、`b14-macos-servo-bridge.yml`（补丁应用（含 fork `0004`/`0005`）+ `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）、`wpt-smoke.yml`（每日 18:00 UTC：构建带 fork 补丁的 `servoshell`，跑 `shadow-dom/` + `dom/collections`/`dom/abort`/`dom/traversal`；首次运行 success：`Ran 434 tests … 434 ran as expected`，run 52893756222）。
+- **CI**：`linux-tests.yml`（fmt + clippy + `cargo test --workspace --locked` + `chaos-suite`）、`windows-tests.yml`（Windows `cargo test --workspace --locked`）、`audit.yml`（`cargo audit`，每日 + 依赖变更触发）、`coverage.yml`（`cargo llvm-cov --workspace --locked --lcov`，上传 `lcov.info`）、`release.yml`（tag `v*`：Linux/Windows/macOS release 二进制 `browserd-mcp`/`pool-ctl`/`chaos-suite`/`mock-worker` 打包并挂 GitHub Release）、`b14-macos-servo-bridge.yml`（补丁应用（含 fork `0004`/`0005`）+ `servo-bridge`/`browserd-mcp` 构建 + 4 个 e2e 脚本）、`c2-macos-servo.yml`（macOS Seatbelt）、`wpt-smoke.yml`（每日 18:00 UTC：构建带 fork 补丁的 `servoshell`，跑 `shadow-dom/` + `dom/collections`/`dom/abort`/`dom/traversal`；首次运行 success：`Ran 434 tests … 434 ran as expected`，run 52893756222）。
 - **真实 Servo 端到端**（WSL2、Windows 原生、macOS CI 均通过）：
   - `e2e_drive.py`：`navigate` Complete、语义树 19→21 节点、`clicked-by-step-action=True`、`spool.status next_seq=2`、`bg-cli ingest events=1 visits=1`（多进程 17→19 节点）。
   - `key_screenshot_e2e.py`：`Enter` 表单提交 `submitted.html?q=hello`、`Ctrl+a` → `keydown:a+ctrl`、800×600 PNG `non_blank_pixels=479171/480000`。
@@ -154,6 +154,7 @@ C:\tmp\g0-g1-win.bat              :: → D:/capy-build/g0-g1-target/debug/{brows
 
 - 架构图（控制面 / SHM / 内容进程 / Spool → 图谱数据流）：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
 - Agent 接入指南（stdio JSON-RPC / MCP、方法域、错误码、可运行示例）：[`docs/AGENT_INTEGRATION.md`](docs/AGENT_INTEGRATION.md) + [`gate3/servo-bridge/agent_quickstart.py`](gate3/servo-bridge/agent_quickstart.py)。
+- `navigate` 等待策略回归 [`gate3/servo-bridge/navigate_wait_e2e.py`](gate3/servo-bridge/navigate_wait_e2e.py)（`NAVWAIT_OK`）与长时稳定性基线 [`gate3/servo-bridge/soak.py`](gate3/servo-bridge/soak.py)（120s 69 轮 0 错误；`browserd-mcp` RSS max 7416KB、`servo-bridge` RSS max 329892KB）；`navigate` 结果新增 `complete`/`timed_out` 字段（超时返回可重试状态，下一站不再回填上一页标题/正文）。
 - 可复现构建：`bash fork/build-servoshell-linux.sh`（v0.9.0 + 补丁 → `servoshell`）。
 - 致谢：[Servo](https://servo.org/)（引擎核心，派生补丁见 `NOTICE`）、[Web Platform Tests](https://github.com/web-platform-tests/wpt)（结果见 `gate3/wpt-results.md`）、[AccessKit](https://accesskit.dev/)、[surfman](https://github.com/servo/surfman)、[WebRender](https://github.com/servo/webrender)、[jieba-rs](https://github.com/messense/jieba-rs)。
 

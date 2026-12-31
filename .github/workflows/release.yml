@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bins: browserd-mcp pool-ctl chaos-suite mock-worker
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bins: browserd-mcp.exe pool-ctl.exe chaos-suite.exe mock-worker.exe
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bins: browserd-mcp pool-ctl chaos-suite mock-worker
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo build --release
+        run: cargo build --release --locked --bins
+
+      - name: package (unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist/stage
+          for b in ${{ matrix.bins }}; do cp "target/release/$b" dist/stage/; done
+          tar -czf "dist/servo-core-${{ matrix.target }}.tar.gz" -C dist/stage .
+
+      - name: package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/stage | Out-Null
+          foreach ($b in "${{ matrix.bins }}".Split(" ")) { Copy-Item "target/release/$b" dist/stage/ }
+          Compress-Archive -Path dist/stage/* -DestinationPath "dist/servo-core-${{ matrix.target }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servo-core-${{ matrix.target }}
+          path: dist/servo-core-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: attach to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes --title "$TAG"
+          gh release upload "$TAG" dist/* --clobber
+          gh release view "$TAG" --json tagName,assets

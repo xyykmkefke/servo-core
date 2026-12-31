@@ -66,9 +66,9 @@ export BROWSERD_WHITELIST=agent-a7-s1                    # Agent 可操作的会
 | 方法 | Human | Agent（白名单会话） | 说明 |
 | --- | --- | --- | --- |
 | `session.create` / `close` / `list` | ✔ | `create`（带 `agent_id` + `domains`）、`list` | `list` 返回脱敏标题 |
-| `navigate` | ✔ | ✔ | 真实 `WebView::load`，回填 `title`/`url`/`nodes`/`load_status`；出口脱敏写 Spool |
+| `navigate` | ✔ | ✔ | 真实 `WebView::load`，回填 `title`/`url`/`nodes`/`load_status`/`complete`/`timed_out`；出口脱敏写 Spool |
 | `step_action` | ✔ | ✔ | `click` `type` `scroll` `evaluate` `wait` `key` `press` `back` `forward` `reload` `hover` `click_at` `wheel` `type_keys` `scroll_by` `select` |
-| `semantic.get_tree` | ✔ | ✔ | AccessKit 无障碍树（`node_id`/`role`/`name`/`value`/`bounds`），经 `mask_secrets` 脱敏 + SHM 校验 |
+| `semantic.get_tree` | ✔ | ✔ | AccessKit 无障碍树（`node_id`/`role`/`name`/`value`/`bounds`）+ `complete`，经 `mask_secrets` 脱敏 + SHM 校验；页面未 `Complete` 时返回空节点（不返回上一页残留树） |
 | `lease.acquire` / `lease.renew` | ✔ | ✔ | 取回 `Agent-Owned` / `Human-Owned` 租约（需策略 `allow_agent_owned_lease`） |
 | `lease.preempt` / `handoff.release` | ✔ | ✘ | 人类抢占 / 释放挂起接管 |
 | `session.screenshot` | ✔ | ✘ | 真实渲染帧 PNG base64（`width`/`height`/`bytes`/`non_blank_pixels`） |
@@ -111,6 +111,8 @@ python3 agent_quickstart.py
 [navigate] → {"load_status":"Complete","navigated":true,"nodes":2,"title":"Agent Quickstart","url":"http://127.0.0.1:8793/page.html","lease_epoch":1}
 semantic nodes: 17; redacted=True; leaked=False
 ```
+
+> `navigate` 等待策略（2026-12-31 修复）：最多等 25s 到 `Complete`（要求本次导航出现进度事件、`webview.load_status()==Complete`、新增 ≥2 帧且 URL 变化/匹配目标）；超时返回 `complete:false, timed_out:true`（可重试状态），不会回填上一页的 `title`/正文/语义树。回归脚本：`gate3/servo-bridge/navigate_wait_e2e.py`。
 
 3. **`step_action` click → 语义树变化**
 

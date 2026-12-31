@@ -214,7 +214,10 @@ struct BridgeDelegate {
     frames: Cell<u32>,
     dirty: Cell<bool>,
     complete: Cell<bool>,
-    updates: Arc<Mutex<Vec<servo::accesskit::TreeUpdate>>>,
+    saw_progress: Cell<bool>,
+    status_seq: Cell<u64>,
+    nav_gen: Cell<u64>,
+    updates: Arc<Mutex<Vec<(u64, servo::accesskit::TreeUpdate)>>>,
     control: RefCell<Option<EmbedderControl>>,
 }
 
@@ -224,12 +227,16 @@ impl WebViewDelegate for BridgeDelegate {
         self.dirty.set(true);
     }
     fn notify_load_status_changed(&self, _: WebView, status: servo::LoadStatus) {
+        self.status_seq.set(self.status_seq.get() + 1);
         if format!("{status:?}") == "Complete" {
             self.complete.set(true);
+        } else {
+            self.saw_progress.set(true);
         }
     }
     fn notify_accessibility_tree_update(&self, _: WebView, update: servo::accesskit::TreeUpdate) {
-        self.updates.lock().unwrap().push(update);
+        let gen = self.nav_gen.get();
+        self.updates.lock().unwrap().push((gen, update));
     }
     fn show_embedder_control(&self, _: WebView, embedder_control: EmbedderControl) {
         *self.control.borrow_mut() = Some(embedder_control);
@@ -242,9 +249,12 @@ impl WebViewDelegate for BridgeDelegate {
     }
 }
 
-fn snapshot_nodes(updates: &[servo::accesskit::TreeUpdate]) -> Vec<serde_json::Value> {
+fn snapshot_nodes(updates: &[(u64, servo::accesskit::TreeUpdate)], gen: u64) -> Vec<serde_json::Value> {
     let mut map: HashMap<String, serde_json::Value> = HashMap::new();
-    for update in updates {
+    for (g, update) in updates {
+        if *g != gen {
+            continue;
+        }
         for (id, node) in update.nodes.iter() {
             let raw_id = format!("{id:?}");
             let node_id = raw_id.trim_start_matches('#').to_string();
@@ -298,18 +308,36 @@ fn handle_navigate(
         return serde_json::json!({ "id": id, "ok": false, "error": format!("invalid url: {url_str}") });
     };
     delegate.complete.set(false);
+    delegate.saw_progress.set(false);
+    let gen = delegate.nav_gen.get() + 1;
+    delegate.nav_gen.set(gen);
+    let frames0 = delegate.frames.get();
+    let prev_url = webview.url().map(|u| u.to_string()).unwrap_or_default();
     delegate.updates.lock().unwrap().clear();
+    let target = url.to_string();
     webview.load(url);
-
     let start = Instant::now();
-    while start.elapsed() < Duration::from_secs(25)
-        && !(delegate.complete.get() && delegate.frames.get() >= 2)
-    {
+    let mut timed_out = true;
+    while start.elapsed() < Duration::from_secs(25) {
         spin(servo, webview, context, delegate);
+        let cur = webview.url().map(|u| u.to_string()).unwrap_or_default();
+        let url_changed = !cur.is_empty() && cur != prev_url;
+        let new_frames = delegate.frames.get().saturating_sub(frames0);
+        let webview_complete = format!("{:?}", webview.load_status()) == "Complete";
+        if delegate.complete.get()
+            && webview_complete
+            && new_frames >= 2
+            && (delegate.saw_progress.get() || url_changed || cur == target)
+        {
+            timed_out = false;
+            break;
+        }
         std::thread::sleep(Duration::from_millis(2));
     }
     let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(5) && delegate.updates.lock().unwrap().is_empty() {
+    while t.elapsed() < Duration::from_secs(5)
+        && !delegate.updates.lock().unwrap().iter().any(|(g, _)| *g == gen)
+    {
         spin(servo, webview, context, delegate);
         std::thread::sleep(Duration::from_millis(2));
     }
@@ -343,6 +371,8 @@ fn handle_navigate(
         "title": title,
         "text": text,
         "load_status": status,
+        "complete": !timed_out,
+        "timed_out": timed_out,
     })
 }
 
@@ -358,12 +388,19 @@ fn handle_semantic(
         spin(servo, webview, context, delegate);
         std::thread::sleep(Duration::from_millis(2));
     }
-    let nodes = snapshot_nodes(&delegate.updates.lock().unwrap());
+    let gen = delegate.nav_gen.get();
+    let complete = format!("{:?}", webview.load_status()) == "Complete";
+    let nodes = if complete {
+        snapshot_nodes(&delegate.updates.lock().unwrap(), gen)
+    } else {
+        Vec::new()
+    };
     serde_json::json!({
         "id": id,
         "ok": true,
         "nodes": nodes,
         "count": nodes.len(),
+        "complete": complete,
     })
 }
 
@@ -907,6 +944,9 @@ fn main() {
         frames: Cell::new(0),
         dirty: Cell::new(false),
         complete: Cell::new(false),
+        saw_progress: Cell::new(false),
+        status_seq: Cell::new(0),
+        nav_gen: Cell::new(0),
         updates: Arc::new(Mutex::new(Vec::new())),
         control: RefCell::new(None),
     });
@@ -926,7 +966,14 @@ fn main() {
     }
     let _ = webview.set_accessibility_active(true);
     let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(5) && delegate.updates.lock().unwrap().is_empty() {
+    while t.elapsed() < Duration::from_secs(5)
+        && !delegate
+            .updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(g, _)| *g == delegate.nav_gen.get())
+    {
         spin(&servo, &webview, &context, &delegate);
         std::thread::sleep(Duration::from_millis(2));
     }

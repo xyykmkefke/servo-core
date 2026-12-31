@@ -628,6 +628,8 @@ impl Adapter {
         let mut text = req.param_str("text").unwrap_or_default().to_string();
         let mut effective_url = url.clone();
         let mut bridge_load_status: Option<String> = None;
+        let mut bridge_complete: Option<bool> = None;
+        let mut bridge_timed_out: Option<bool> = None;
         let is_agent = matches!(cap, CapabilityToken::Agent { .. });
         let host = host_of(&url);
         let mut suspended_reason: Option<String> = None;
@@ -696,6 +698,8 @@ impl Adapter {
                 .get("load_status")
                 .and_then(Value::as_str)
                 .map(|s| s.to_string());
+            bridge_complete = resp.get("complete").and_then(Value::as_bool);
+            bridge_timed_out = resp.get("timed_out").and_then(Value::as_bool);
         }
         // 挑战/验证码检测：Agent-Owned 会话遇到人机验证页 → 挂起为 Handoff-Suspended，等待人类接管
         if is_agent {
@@ -788,6 +792,12 @@ impl Adapter {
         });
         if let Some(status) = bridge_load_status {
             result["load_status"] = json!(status);
+        }
+        if let Some(complete) = bridge_complete {
+            result["complete"] = json!(complete);
+        }
+        if let Some(timed_out) = bridge_timed_out {
+            result["timed_out"] = json!(timed_out);
         }
         Ok(result)
     }
@@ -988,6 +998,7 @@ impl Adapter {
             .param_str("session_id")
             .ok_or((ERR_INVALID_PARAMS, "session_id required".to_string()))?;
         // 真实 Servo 桥（可选）：从真实 WebView 无障碍树取语义树并回填会话
+        let mut bridge_complete: Option<bool> = None;
         if let Some(bridge) = self.servo_bridge.as_mut() {
             let resp = bridge.semantic_tree().map_err(|e| {
                 (
@@ -995,6 +1006,7 @@ impl Adapter {
                     format!("servo bridge semantic.get_tree failed: {e}"),
                 )
             })?;
+            bridge_complete = resp.get("complete").and_then(Value::as_bool);
             let url = {
                 let session = self
                     .sessions
@@ -1058,8 +1070,11 @@ impl Adapter {
         }
         match self.frame_validator.accept(&mut self.shm, Slot::A) {
             Ok(frame) => {
-                let value: Value = serde_json::from_slice(&frame)
+                let mut value: Value = serde_json::from_slice(&frame)
                     .map_err(|e| (ERR_INVALID_PARAMS, format!("decode frame failed: {e}")))?;
+                if let Some(complete) = bridge_complete {
+                    value["complete"] = json!(complete);
+                }
                 Ok(value)
             }
             Err(e) => {
