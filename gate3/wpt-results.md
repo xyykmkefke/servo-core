@@ -58,6 +58,7 @@
 | cand-tt-subtle | `trusted-types/script-enforcement-008.https.html` + `009` | 2 | 2 | 0 | `/root/g3/wpt-cand-tt-subtle.log` | `EXIT=0`；`script-src CSP directive is properly set.` 通过（`crypto.subtle` 已暴露） |
 | cand-tt-full | `trusted-types/`（全量，`cand-tt-subtle` 同一二进制） | 250 | 249 | 1 项（unexpected subtest：`trusted-types-navigation.html?21-25`，并行 debug 负载下偶发） | `/root/g3/wpt-cand-tt-full.log` | 792.2s；单跑 `trusted-types-navigation.html` → `Ran 44 checks (36 subtests, 8 tests) … Got 0 unexpected results`（`/root/g3/wpt-cand-tt-nav.log`，exit 0） |
 | cand-webcrypto-digest | `WebCryptoAPI/digest/` | 2 | 2 | 0 | `/root/g3/wpt-cand-webcrypto-digest.log` | `EXIT=0`；`crypto.subtle` 可用 |
+| cand-webcrypto-all | `WebCryptoAPI/`（全量，当前 16 补丁链 servoshell） | 340 | 340 | 0 | `/root/g3/wpt-cand-webcrypto-all.log` | 226.4s，**全过**（`EXIT=0`）；js-misc 批次的 WebCryptoAPI 失败全部来自当时未暴露 `crypto.subtle` 的旧二进制 |
 | top2-web-animations | `web-animations/` | 208 | 97 | 1 ERROR + 2 FAIL + 23 TIMEOUT + 90 unexpected subtest | `/root/g3/wpt-top2-web-animations.log` | 484.1s；Web Animations 部分实现（时间线/合成/子测试差异） |
 | top2-webrtc | `webrtc/` | 271 | 16 | 255 项失败 | `/root/g3/wpt-top2-webrtc.log` | Servo 未实现 WebRTC API（`RTCPeerConnection is not defined`） |
 | top2-upgrade-insecure-requests | `upgrade-insecure-requests/` | 194 | 188 | 6 项 | `/root/g3/wpt-top2-upgrade-insecure-requests.log` | 整体通过（96.9%） |
@@ -328,7 +329,7 @@
 | Service Worker / Cache Storage | `cross-origin-embedder-policy/credentialless/*`（25）、`*-service-worker*.https.html`、`cache-storage-reporting-*.https.html` | `navigator.serviceWorker is undefined`、`caches is not defined`（Servo 上游未实现 Service Worker 与 Cache Storage） |
 | SharedArrayBuffer / 跨源隔离 | `infrastructure/safe-passing-of-structured-data/shared-array-buffers/*`（21） | `SharedArrayBuffer is not defined`（servoshell 未开启跨源隔离相关能力） |
 | 用户激活导航 | `user-activation/navigate-sameorigin-chain.html`（CRASH） | 连续同源导航链触发崩溃 |
-| WebCryptoAPI 未实现 | `WebCryptoAPI/*`（约 320 个测试：`generateKey` 92、`modern-algos` 81、`derive_bits_keys` 37、`import_export` 27、`secure-curves` 26、`serialization` 24 等） | 2026-12-30 批次的 `crypto.subtle is undefined` 来自当时未暴露 `crypto.subtle` 的旧 servoshell（当前构建已暴露：`WebCryptoAPI/digest/` 2/2 as expected，`trusted-types/` 249/250）；剩余为算法/错误类型差异（期望 `SyntaxError`/`DataError` 实际 `TypeError`） |
+| ~~WebCryptoAPI 未实现~~ 已排除 | `WebCryptoAPI/*`（340 个测试：`generateKey`、`modern-algos`、`derive_bits_keys`、`import_export`、`secure-curves`、`serialization`、`sign_verify`、`encrypt_decrypt`、`wrapKey_unwrapKey` 等） | 2026-12-30 批次的 `crypto.subtle is undefined` 来自当时未暴露 `crypto.subtle` 的旧 servoshell；当前构建 `WebCryptoAPI/` 全目录 **340/340 as expected**（`/root/g3/wpt-cand-webcrypto-all.log`，226.4s，`EXIT=0`），无需 fork 补丁 |
 | fetch 编码/范围 | `fetch/content-encoding/{br,zstd,gzip}/*`、`fetch/orb/*`（CRASH）、`fetch/metadata/track.https.sub.html`（CRASH）、`fetch/range/non-matching-range-response.html`（CRASH） | Brotli/Zstd 解码与 fetch 部分特性未实现/崩溃 |
 | IndexedDB sharedworker | `IndexedDB/idbobjectstore-rename-store.any.sharedworker.html`、`IndexedDB/transaction-abort-index-metadata-revert.any.sharedworker.html`（TIMEOUT） | SharedWorker 下 IndexedDB 用例超时 |
 | CSS 文本排版差异 | `css-text/line-break/*-hyphens-001`、`word-break/*`、`white-space-intrinsic-size-023`、`hanging-punctuation-inline-001` | 断行/词内换行/固有尺寸排版与参考实现差异（部分 `PASS [expected FAIL]` 为 WPT 预期偏保守） |
