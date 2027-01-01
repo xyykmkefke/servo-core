@@ -1,0 +1,66 @@
+diff --git a/components/net/fetch/methods.rs b/components/net/fetch/methods.rs
+index 12b3b0b9f..97e7be95e 100644
+--- a/components/net/fetch/methods.rs
++++ b/components/net/fetch/methods.rs
+@@ -265,21 +265,6 @@ pub async fn fetch(request: Request, target: Target<'_>, context: &FetchContext)
+     // We only check for keep-alive requests here, since that's currently the only usage
+     let should_track_in_flight_record = request.keep_alive && request.is_subresource_request();
+     let pipeline_id = request.pipeline_id;
+-
+-    if should_track_in_flight_record {
+-        // Step 15.1. Let record be a new fetch record whose request is request
+-        // and controller is fetchParams’s controller.
+-        let record = InFlightKeepAliveRecord {
+-            request_id: request.id,
+-            keep_alive_body_length: request.keep_alive_body_length(),
+-        };
+-        // Step 15.2. Append record to request’s client’s fetch group’s fetch records.
+-        let mut in_flight_records = context.in_flight_keep_alive_records.lock();
+-        in_flight_records
+-            .entry(pipeline_id.expect("Must always set a pipeline ID for keep-alive requests"))
+-            .or_default()
+-            .push(record);
+-    };
+     let request_id = request.id;
+ 
+     // Step 17: Run main fetch given fetchParams.
+diff --git a/components/net/resource_thread.rs b/components/net/resource_thread.rs
+index f08be2be5..e4e57780f 100644
+--- a/components/net/resource_thread.rs
++++ b/components/net/resource_thread.rs
+@@ -57,7 +57,7 @@ use crate::embedder::NetToEmbedderMsg;
+ use crate::fetch::cors_cache::CorsCache;
+ use crate::fetch::fetch_params::{FetchParams, SharedPreloadedResources};
+ use crate::fetch::methods::{
+-    AutoRequestBodyStreamCloser, CancellationListener, FetchContext,
++    AutoRequestBodyStreamCloser, CancellationListener, FetchContext, InFlightKeepAliveRecord,
+     SharedInflightKeepAliveRecords, WebSocketChannel, fetch,
+     transfers_request_body_stream_to_later_manual_redirect,
+ };
+@@ -802,6 +802,26 @@ impl CoreResourceManager {
+         let request = request_builder.build();
+         let url = request.current_url();
+ 
++        // Register the keep-alive fetch record synchronously here, before the fetch task is
++        // spawned, so that back-to-back keep-alive requests observe each other's in-flight
++        // size (see <https://fetch.spec.whatwg.org/#concept-fetch-record>).
++        let should_track_in_flight_record =
++            res_init_.is_none() && request.keep_alive && request.is_subresource_request();
++        if should_track_in_flight_record {
++            self.in_flight_keep_alive_records
++                .lock()
++                .entry(
++                    request
++                        .pipeline_id
++                        .expect("Must always set a pipeline ID for keep-alive requests"),
++                )
++                .or_default()
++                .push(InFlightKeepAliveRecord {
++                    request_id: request.id,
++                    keep_alive_body_length: request.keep_alive_body_length(),
++                });
++        }
++
+         // In the case of a valid blob URL, acquiring a token granting access to a file,
+         // regardless if the URL is revoked after token acquisition.
+         //

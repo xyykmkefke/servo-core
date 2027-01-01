@@ -36,6 +36,15 @@ fi
 if ! grep -q 'PIPELINE_EXIT_GC_THRESHOLD_BYTES' components/script/event_loop/script_thread.rs; then
   git apply "$REPO_ROOT/fork/0007-gate3-script-gc-after-pipeline-exit.patch"
 fi
+if ! grep -q 'LAST_GC_LIVE_BYTES' components/script/event_loop/script_thread.rs; then
+  git apply "$REPO_ROOT/fork/0008-gate3-script-gc-live-heap-threshold.patch"
+fi
+if ! grep -q 'reject_windowing_control' components/script/dom/window/window.rs; then
+  git apply "$REPO_ROOT/fork/0009-gate3-window-management-reject-outside-web-app.patch"
+fi
+if ! grep -q 'Register the keep-alive fetch record synchronously' components/net/resource_thread.rs; then
+  git apply "$REPO_ROOT/fork/0010-gate3-beacon-keepalive-record-sync.patch"
+fi
 
 echo "start $(date -u +%H:%M:%S)  servo=$(git log --oneline -1)"
 CARGO_TARGET_DIR="$TARGET_DIR" CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}" \

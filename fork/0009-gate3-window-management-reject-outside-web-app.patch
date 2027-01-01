@@ -1,0 +1,83 @@
+diff --git a/components/script/dom/window/window.rs b/components/script/dom/window/window.rs
+index 9541800a3..f7047b134 100644
+--- a/components/script/dom/window/window.rs
++++ b/components/script/dom/window/window.rs
+@@ -178,7 +178,7 @@ use crate::dom::node::focus::FocusTrigger;
+ use crate::dom::node::{Node, NodeDamage, NodeTraits, from_untrusted_node_address};
+ use crate::dom::performance::performance::Performance;
+ use crate::dom::performanceresourcetiming::InitiatorType;
+-use crate::dom::promise::RootedPromise;
++use crate::dom::promise::{Promise, RootedPromise};
+ use crate::dom::reporting::reportingendpoint::{ReportingEndpoint, SendReportsToEndpoints};
+ use crate::dom::reporting::reportingobserver::ReportingObserver;
+ use crate::dom::selection::Selection;
+@@ -525,6 +525,13 @@ pub(crate) struct Window {
+ }
+ 
+ impl Window {
++    /// The additional windowing controls spec only allows these methods in an
++    /// installed web app scope, which Servo does not implement yet.
++    fn reject_windowing_control(&self, cx: &mut CurrentRealm) -> RootedPromise {
++        let promise = Promise::new_in_realm(cx);
++        promise.reject_error(cx, Error::InvalidState(None));
++        promise
++    }
+     pub(crate) fn script_thread(&self) -> Rc<ScriptThread> {
+         Weak::upgrade(&self.weak_script_thread)
+             .expect("Weak reference should always be upgradable when a ScriptThread is running")
+@@ -2370,6 +2377,26 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
+         fetch::FetchLater(cx, self, input, init)
+     }
+ 
++    /// <https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md>
++    fn Maximize(&self, cx: &mut CurrentRealm) -> RootedPromise {
++        self.reject_windowing_control(cx)
++    }
++
++    /// <https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md>
++    fn Minimize(&self, cx: &mut CurrentRealm) -> RootedPromise {
++        self.reject_windowing_control(cx)
++    }
++
++    /// <https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md>
++    fn Restore(&self, cx: &mut CurrentRealm) -> RootedPromise {
++        self.reject_windowing_control(cx)
++    }
++
++    /// <https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md>
++    fn SetResizable(&self, cx: &mut CurrentRealm, _resizable: bool) -> RootedPromise {
++        self.reject_windowing_control(cx)
++    }
++
+     #[cfg(feature = "bluetooth")]
+     fn TestRunner(&self, cx: &mut JSContext) -> DomRoot<TestRunner> {
+         self.test_runner
+diff --git a/components/script_bindings/codegen/Bindings.conf b/components/script_bindings/codegen/Bindings.conf
+index 8c9c17aa7..30dc9e864 100644
+--- a/components/script_bindings/codegen/Bindings.conf
++++ b/components/script_bindings/codegen/Bindings.conf
+@@ -1872,7 +1872,7 @@ DOMInterfaces = {
+ 
+ 'Window': {
+     'additionalTraits': ['crate::interfaces::WindowHelpers', 'crate::interfaces::HasOrigin'],
+-    'realm': ['CreateImageBitmap', 'CreateImageBitmap_', 'WebdriverCallback', 'GetOpener', 'Fetch'],
++    'realm': ['CreateImageBitmap', 'CreateImageBitmap_', 'WebdriverCallback', 'GetOpener', 'Fetch', 'Maximize', 'Minimize', 'Restore', 'SetResizable'],
+     'cx': [
+         'ClientInformation',
+         'Caches',
+diff --git a/components/script_bindings/webidls/Window.webidl b/components/script_bindings/webidls/Window.webidl
+index d9e89044c..100698b1a 100644
+--- a/components/script_bindings/webidls/Window.webidl
++++ b/components/script_bindings/webidls/Window.webidl
+@@ -182,3 +182,11 @@ dictionary DeferredRequestInit : RequestInit {
+ partial interface Window {
+   [NewObject, SecureContext, Throws] FetchLaterResult fetchLater(RequestInfo input, optional DeferredRequestInit init = {});
+ };
++
++// https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md
++partial interface Window {
++  Promise<undefined> maximize();
++  Promise<undefined> minimize();
++  Promise<undefined> restore();
++  Promise<undefined> setResizable(boolean resizable);
++};

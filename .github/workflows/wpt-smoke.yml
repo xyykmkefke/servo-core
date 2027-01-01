@@ -59,6 +59,9 @@ jobs:
           git apply ../fork/0005-gate3-style-thread-stack-32mb.patch
           git apply ../fork/0006-gate3-select-hide-control-on-blur.patch
           git apply ../fork/0007-gate3-script-gc-after-pipeline-exit.patch
+          git apply ../fork/0008-gate3-script-gc-live-heap-threshold.patch
+          git apply ../fork/0009-gate3-window-management-reject-outside-web-app.patch
+          git apply ../fork/0010-gate3-beacon-keepalive-record-sync.patch
           git log --oneline -7
 
       - name: build servoshell (debug, debuginfo off)

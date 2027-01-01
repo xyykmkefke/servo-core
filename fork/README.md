@@ -8,7 +8,7 @@
 
 **为什么把补丁放仓库**：fork 与探针 crate 都在 `C:/tmp` 与 WSL ext4 上 —— 临时位置。这四个补丁进库，fork 丢了也能从上游 v0.9.0 重放。
 
-## 补丁清单（12 个）
+## 补丁清单（15 个）
 
 | # | 提交 | 是什么 | 文件 |
 | --- | --- | --- | --- |
@@ -24,6 +24,10 @@
 | 10 | `61bc13680`（WSL 本地） | gate3 shadow：`.cargo/config.toml` `SERVO_STYLE_THREAD_STACK_SIZE_KB` 8192 → 32768（配合第 9 条：单用例 `EXIT=0`、`shadow-dom/` 390/390；只打第 9 条时崩溃点移到 `StyleThread#1`） | `0005-gate3-style-thread-stack-32mb.patch`（`git diff` 格式） |
 | 11 | WSL/Windows 本地工作树 | gate3 **select**：`HTMLSelectElement::handle_event` 只在 `blur` 时调 `embedder_controls().hide_control()`（原条件 `!= "blur"` 让 `show_menu` 之后的 focus 事件立即把下拉控件隐藏，点击 `<select>` 无任何反应）；上游 `servo/servo` main 已把该条件改为 `== "blur"`（2026-12-31 经 raw.githubusercontent 核对） | `0006-gate3-select-hide-control-on-blur.patch`（`git diff` 格式） |
 | 12 | WSL/Windows 本地工作树 | gate3 **RSS / GC**：`ScriptThread::handle_exit_pipeline_msg` 在退出管线的收尾处，若 `JSGC_BYTES` 超过 8 MiB 就 `JS_GC(cx, GCReason::API)`。根因是每次导航都会在共享的 script thread / JS runtime 里新建 Window+Document（旧文档随会话历史淘汰后 `tear_down()`+`clear_js_runtime()` 已把引用清干净，GC 后存活堆只有 ~1.2–4.3 MiB），但 SpiderMonkey 的分配触发阈值要等 GC 堆涨到 ~37 MiB 才回收一次，于是 250–305 KB/次的旧文档在两次 GC 之间累积，表现为 RSS 线性上涨（1500 次导航 HWM 385 MiB、GC 后谷值 331→349 MiB 爬升）；补上 0007 后 1500 次导航 RSS 在 ~105 次时到 322 MiB 平台期、1500 次 325 MiB（HWM 325 MiB），1500 次导航耗时不变（30.5 s） | `0007-gate3-script-gc-after-pipeline-exit.patch`（`git diff` 格式） |
+
+| 13 | WSL/Windows 本地工作树 | gate3 **RSS / GC（长时单页）**：`ScriptThread::handle_messages` 在每批消息处理完、渲染更新之前，读取 `JSGC_BYTES`，超过「上次 GC 后存活字节 + 8 MiB」就 `JS_GC(cx, GCReason::API)` 并把 GC 后存活字节写回 thread-local `LAST_GC_LIVE_BYTES`。0007 只在管线退出时回收，长时存活页面（不导航、持续分配 DOM/JS 对象）仍要等 SpiderMonkey 自己 ~37 MiB 的触发阈值；0008 把回收阈值绑到存活堆 + 8 MiB，重页面不会每批消息都 GC（阈值随存活堆抬高），空闲/单页场景的 RSS 平台期明显降低 | `0008-gate3-script-gc-live-heap-threshold.patch`（`git diff` 格式，叠在 0007 之上） |
+| 14 | WSL/Windows 本地工作树 | gate3 **Additional Windowing Controls**（WICG tentative）：给 `Window` 加 `maximize()` / `minimize()` / `restore()` / `setResizable(boolean)`（`Window.webidl` + `Bindings.conf` 的 `realm` 列表 + `window.rs`），当前 Servo 没有「已安装 Web App 作用域」概念，因此按规范一律返回以 `InvalidStateError` 拒绝的 Promise（浏览器普通标签页的正确行为）。`window-management/additional-windowing-controls.tentative.https.html` 5/5 子测试由 4 个 FAIL 转为全过 | `0009-gate3-window-management-reject-outside-web-app.patch`（`git diff` 格式） |
+| 15 | WSL/Windows 本地工作树 | gate3 **Beacon / keep-alive 配额累计**：`Navigator.sendBeacon` 的 64 KiB 配额检查读的是 net 侧「在途 keep-alive 记录」表，但记录原本在 `fetch()` 被 poll 时才插入（`spawn_task` 之后），连续同步调用 `sendBeacon()` 时后续调用可能看不到前一条在途记录（`beacon-basic.https.window.html` 的 `Payload size restriction should be accumulated: type = string / arraybuffer` 稳定失败；blob 因流式 body 需要回到 script 线程取块而碰巧通过）。改为在 `CoreResourceManager::fetch` 收到 `CoreResourceMsg::Fetch` 时就同步登记记录（`request.keep_alive && request.is_subresource_request()`），`fetch()` 里只保留结束时移除记录 | `0010-gate3-beacon-keepalive-record-sync.patch`（`git diff` 格式） |
 
 前三个与第 5 个是 `git format-patch` 产物（`git am` 可直接用）；第 4 个是 `git show` 风格（也见 `gate0c/c1b/c1b.patch`）；第 9、10、11 个是 `git diff` 格式（`git apply` 应用）。
 
@@ -47,6 +51,9 @@ git apply < 0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch  # gate3 shad
 git apply < 0005-gate3-style-thread-stack-32mb.patch              # gate3 shadow 样式线程栈 32 MiB（在 0004 之上）
 git apply < 0006-gate3-select-hide-control-on-blur.patch          # gate3 select 只在 blur 时隐藏 embedder 下拉控件（在 0005 之上）
 git apply < 0007-gate3-script-gc-after-pipeline-exit.patch          # gate3 管线退出后按 GC 堆阈值主动回收（在 0006 之上）
+git apply < 0008-gate3-script-gc-live-heap-threshold.patch        # gate3 长时单页：消息循环里按「存活堆 + 8 MiB」回收（在 0007 之上）
+git apply < 0009-gate3-window-management-reject-outside-web-app.patch  # gate3 Additional Windowing Controls：无 web app 作用域时以 InvalidStateError 拒绝
+git apply < 0010-gate3-beacon-keepalive-record-sync.patch         # gate3 sendBeacon keep-alive 记录同步登记，修复配额累计
 # webrender：
 #   把 crates.io 的 webrender-0.70.1 解出 → git apply wr.diff，再在根 Cargo.toml 里
 #   [patch.crates-io] webrender = { path = "../webrender-patch" }
@@ -68,7 +75,10 @@ git apply < 0007-gate3-script-gc-after-pipeline-exit.patch          # gate3 管�
 
 - `0004` 的思路与上游已合并 PR 一致：servo/servo#44016（`script: Reduce ShadowRoot::bind_to_tree complexity from O(2^N) to O(N)`，2026-04-08 merged，修 #43998）；另有 servo/servo#44052（`Skip clearing subtree layout boxes of detached element when attaching shadow to it`，2026-04-09 merged）。
 - `0005` 对应的上游背景：servo/servo#43888（把 Stylo 线程栈调到 8 MiB）；本 fork 在 debug 构建下再提到 32 MiB 才能跑通 999 层 shadow 嵌套用例。
-- `0004` + `0005` + `0006` + `0007` 已加入 CI 补丁链：`b14-macos-servo-bridge.yml`、`wpt-smoke.yml` 与 `fork/build-servoshell-linux.sh` 都会在 v0.9.0 + 前序补丁上 `git apply` 这四个补丁（0004/0005 的 `git apply --check` 已验证干净，b14 的 clone+patches 步骤已在 GitHub Actions 通过；0006 在 WSL/Windows fork 上反向 `git apply --check -R` 通过，改动只有 `htmlselectelement.rs` 一行）。
+- `0004` + `0005` + `0006` + `0007` + `0008` + `0009` + `0010` 已加入 CI 补丁链：`b14-macos-servo-bridge.yml`、`wpt-smoke.yml`、`fork/build-servoshell-linux.sh` 与 `human-shell/.github/workflows/release.yml` 都会在 v0.9.0 + 前序补丁上 `git apply` 这些补丁（`0008`/`0009`/`0010` 在 v0.9.0 干净重放已在 WSL worktree 上验证：`CHAIN_APPLY_OK`）（0004/0005 的 `git apply --check` 已验证干净，b14 的 clone+patches 步骤已在 GitHub Actions 通过；0006 在 WSL/Windows fork 上反向 `git apply --check -R` 通过，改动只有 `htmlselectelement.rs` 一行）。
 - `0007` 的上游背景：Servo 在 `Runtime` 初始化时从 prefs 设置 SpiderMonkey GC 参数（`js_mem_gc_*`、`js_mem_max`），默认 `js_mem_gc_malloc_threshold_base_mb = 38`、堆增长因子 150%；实测调小 `js_mem_gc_malloc_threshold_base_mb`（38 → 8）不影响触发点（GC 仍在 ~37 MiB 才发生），故 0007 直接在管线退出路径按 `JSGC_BYTES > 8 MiB` 触发 `JS_GC(cx, GCReason::API)`（与 `internals.gc()` 走的 `TriggerGarbageCollection` 同一调用）。
 - `0006` 对应的上游修复：`servo/servo` main 分支 `components/script/dom/html/form_controls/htmlselectelement.rs` 的 `handle_event` 已写成 `*event.upcast::<Event>().type_() == *"blur"`（本 fork 在 v0.9.0 上改为同一写法）；升级上游基线时可删除此补丁。
 - 上游状态说明：这两个补丁是 **v0.9.0 之后的 fork 规避**；如上游 v0.9.x 后续版本包含 #44016/#44052，可在升级上游基线时删除对应补丁。
+- `0008` 的上游背景：SpiderMonkey 的分配触发阈值按 `js_mem_gc_malloc_threshold_base_mb`（默认 38 MiB）+ 增长因子（150%）计算，本 fork 实测调小到 8 MiB 不影响触发点，故在消息循环里直接按 `JSGC_BYTES` 判定并调用 `JS_GC(cx, GCReason::API)`；没有在管线退出时一次性回收的页面也能被覆盖。
+- `0009` 的上游背景：`additional-windowing-controls` 是 WICG tentative 规范（`explainers-by-googlers/additional-windowing-controls`），上游 Servo 未实现；本 fork 只实现「非 web app 作用域 → `InvalidStateError` 拒绝」这一可验证的最小语义。
+- `0010` 的上游背景：WPT `beacon/beacon-basic.https.window.html` 的 `Payload size restriction should be accumulated`（string / arraybuffer）在 v0.9.0 上失败，根因是 keep-alive fetch record 的登记发生在 `spawn_task` 之后的 `fetch()` 里，与脚本侧同步的 `sendBeacon()` 调用存在竞态；记录登记提前到资源线程处理 `CoreResourceMsg::Fetch` 时（同一 IPC 顺序内）即可稳定通过。

@@ -6,6 +6,9 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ### Fixed
 
+- **fork `0008`（长时单页/空闲 GC 阈值）**：`fork/0008-gate3-script-gc-live-heap-threshold.patch` —— `ScriptThread::handle_messages` 在 documents GC checkpoint 后、渲染更新前读 `JSGC_BYTES`，超过 `LAST_GC_LIVE_BYTES + 8 MiB`（下限 8 MiB）即 `JS_GC(cx, GCReason::API)` 并回写 GC 后存活字节；WSL A/B（0007 vs 0008，`--headless` 60 s，DOM+字符串分配页）峰值 385.6 MB → 364.8 MB、0008 锯齿 331–365 MB 有界（0007 55 s 时仍在爬升）；纯 JS 垃圾页两者同平台期（~468 MB）；`servo-bridge` 含 0008 重跑 `PROBE_N=1500` 导航探针 RSS 248→328.4 MB（HWM 328.8 MB，31.6 s）与 0007 基线（322→325 MB，30.5 s）同平台期；Windows `shell-launch.exe` 无输入注入 `--seconds 300` 观测锯齿 222.4–291.7 MB、无单调增长。
+- **fork `0009`（Additional Windowing Controls）**：`fork/0009-gate3-window-management-reject-outside-web-app.patch` —— `Window.webidl` 新增 `maximize()/minimize()/restore()/setResizable(boolean)`，`Bindings.conf` 登记 `realm` 方法，`window.rs` 新增 `reject_windowing_control`（无 web app 作用域时按规范以 `InvalidStateError` 拒绝）；`window-management/additional-windowing-controls.tentative.https.html` 5/5 子测试通过，`window-management/` 5/5 as expected（原 4/5）。
+- **fork `0010`（Beacon keep-alive 记录同步登记）**：`fork/0010-gate3-beacon-keepalive-record-sync.patch` —— `CoreResourceManager::fetch` 在 `spawn_task` 前同步登记 `InFlightKeepAliveRecord`（`res_init_.is_none() && request.keep_alive && request.is_subresource_request()`），`fetch/methods.rs` 只保留结束时的移除，修复连续 `sendBeacon()` 配额累计竞态；`beacon/beacon-basic.https.window.html` 25/25 子测试通过，`beacon/` 17/17 as expected（原 16/17）。
 - **`servo-bridge` `navigate` 等待策略（慢站提前返回 / 下一页回填上一页）**：`gate3/servo-bridge/src/main.rs`
   - 等待条件由「`delegate.complete && frames >= 2`（`frames` 为累计值）」改为：新导航开始后必须观察到 `Loading`/`HeadParsed` 等进度事件（`saw_progress`）、`webview.load_status()` 为 `Complete`、本次导航新增 ≥2 帧，且 URL 已变化/等于目标/见到进度事件；25s 超时返回 `complete=false, timed_out=true`（可重试状态），不再把上一页的 `Complete` 当成新页完成。
   - 无障碍树更新按导航代次（`nav_gen`）打标并在 `semantic.get_tree` 中过滤；页面未 `Complete` 时返回空节点 + `complete=false`，避免把上一页的语义树当成本页内容。
@@ -16,6 +19,7 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ### CI
 
+- 补丁链加入 `0008`/`0009`/`0010`：`wpt-smoke.yml`、`b14-macos-servo-bridge.yml`、`fork/build-servoshell-linux.sh` 与 `human-shell/.github/workflows/release.yml` 在 `0007` 之后按序 `git apply`；三者在纯净 v0.9.0 worktree 上验证 `CHAIN_APPLY_OK`（`fork/README.md` 补丁清单更新为 15 个）。
 - 新增 `release.yml`（tag `v*` / dispatch：ubuntu/windows/macos 构建 `browserd-mcp`/`pool-ctl`/`chaos-suite`/`mock-worker` release 二进制，打包 tar.gz/zip 并 `gh release upload` 挂到 GitHub Release；dispatch run 52900597656 三平台 build 均 success，非 tag 时 release job skipped）与 `coverage.yml`（`cargo llvm-cov --workspace --locked --lcov --fail-under-lines 70`，上传 `lcov.info`）；coverage 首次 dispatch success，行覆盖 **72.6%（2667/3674）**，加门槛后 run 52900935715 success。
 - 新增 `windows-tests.yml`（`cargo test --workspace --locked` on windows-latest）、`audit.yml`（`cargo audit`，push/PR 依赖变更 + 每日 20:00 UTC cron）、`wpt-smoke.yml`（`workflow_dispatch` + 每日 18:00 UTC：克隆 servo v0.9.0 + fork 补丁（含 `0004`/`0005`）→ 构建 `servoshell`（`CARGO_PROFILE_DEV_DEBUG=0`）→ 跑 `shadow-dom/` + `dom/collections/` + `dom/abort/` + `dom/traversal/`）。
 - `b14-macos-servo-bridge.yml` 补丁链加入 `fork/0004-gate3-shadow-root-bind-to-tree-deep-nesting.patch` 与 `fork/0005-gate3-style-thread-stack-32mb.patch`（已验证在 v0.9.0 + 前序补丁上 `git apply --check` 干净）；run 52893703794 **success**（11m29s）。
@@ -23,6 +27,8 @@ servo-core · 面向管线级重构与人机共驾的多进程浏览器内核（
 
 ### Docs
 
+- 新增 `gate3/wpt-actionable.md`：把 issue #1 拆成可执行清单（判据 / 已落地 0004–0010 回归基线 / A 类可 fork 小 bug P1–P3 / B 类上游大改 / C 类媒体栈不可做 / 执行流程）。
+- `fork/README.md`：补丁清单 12 → 15 个，新增 `0008`/`0009`/`0010` 说明、上游背景与恢复命令；`gate3/探针清单.md` 新增 0008 A/B 探针、Windows 300 s 无输入注入观测、0009/0010 WPT 复测与 `shell-launch` 回归记录；`gate3/wpt-results.md` 汇总表新增 `fix-0009`/`fix-0010` 行。
 - 新增 `docs/AGENT_INTEGRATION.md`（Agent 接入指南：环境变量、stdio JSON-RPC 2.0 / MCP 方法、方法域与错误码、人机共驾约定、实跑输出）与 `gate3/servo-bridge/agent_quickstart.py`（可运行示例，WSL2 实跑 `AGENT_QUICKSTART_OK`：Agent 白名单会话 → 真实 Servo 页面语义树（脱敏）→ click → 越域 `-32007` + `handoff.release` → `bg-cli` ingest/search 闭环）。
 - 新增 `fork/build-servoshell-linux.sh`（v0.9.0 + gate0c/gate1/gate3 + fork 0004/0005 的一键 Linux 构建脚本）。
 - `gate3/探针清单.md` 新增 §5「真实数据集验证」：真实 11 站抓取 → Spool 15 事件 / 29739 字节 → `bg-cli ingest events=15 visits=15`（623ms）、`verify OK`（2ms）、`rebuild 512ms`、`export 19 files`（3ms）、真实语料 `search` p50 1.6ms / p95 1.7ms；记录 `navigate` 在慢站提前返回 `HeadParsed` 与随后一页标题滞后现象。`fork/README.md` 补上游参考（servo/servo#44016、#44052、#43888）与「Windows 侧重建记录」（v0.9.0 tarball + 全补丁链 `git apply`、c1b 排除 Cargo.lock、g3b webview.rs 手动合入、`MOZJS_ARCHIVE` 预编译 Spidermonkey 绕过 `mozjs_sys` 构建脚本的 curl/target 目录名问题；与 WSL fork 33 个改动文件 md5 一致）。

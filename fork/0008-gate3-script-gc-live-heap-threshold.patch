@@ -1,0 +1,36 @@
+--- a/components/script/event_loop/script_thread.rs
++++ b/components/script/event_loop/script_thread.rs
+@@ -179,6 +179,7 @@
+ use crate::tasks::task_queue::TaskQueue;
+ 
+ thread_local!(static SCRIPT_THREAD_ROOT: Cell<Option<*const ScriptThread>> = const { Cell::new(None) });
++thread_local!(static LAST_GC_LIVE_BYTES: Cell<u32> = const { Cell::new(0) });
+ 
+ fn with_optional_script_thread<R>(f: impl FnOnce(Option<&ScriptThread>) -> R) -> R {
+     SCRIPT_THREAD_ROOT.with(|root| {
+@@ -1462,6 +1463,25 @@
+                 .perform_a_dom_garbage_collection_checkpoint();
+         }
+ 
++        // 0008: bound JavaScript heap growth in the message loop so that long-lived single
++        // documents (and sessions that rarely exit pipelines) do not accumulate tens of
++        // megabytes of unreachable DOM and script objects before SpiderMonkey's own
++        // allocation trigger fires. Collect once the heap exceeds the live size measured
++        // after the previous collection plus 8 MiB.
++        let gc_bytes = unsafe {
++            js::jsapi::JS_GetGCParameter(cx.raw_cx(), js::jsapi::JSGCParamKey::JSGC_BYTES)
++        };
++        let live = LAST_GC_LIVE_BYTES.with(|b| b.get());
++        let gc_threshold = live.saturating_add(8 * 1024 * 1024).max(8 * 1024 * 1024);
++        if gc_bytes > gc_threshold {
++            debug!("Collecting garbage in message loop ({gc_bytes} bytes, live {live})");
++            unsafe { JS_GC(cx, GCReason::API) };
++            let after = unsafe {
++                js::jsapi::JS_GetGCParameter(cx.raw_cx(), js::jsapi::JSGCParamKey::JSGC_BYTES)
++            };
++            LAST_GC_LIVE_BYTES.with(|b| b.set(after));
++        }
++
+         let built_any_display_lists =
+             self.needs_rendering_update.load(Ordering::Relaxed) && self.update_the_rendering(cx);
+ 
