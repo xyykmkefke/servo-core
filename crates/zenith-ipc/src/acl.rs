@@ -97,6 +97,9 @@ pub fn is_write_method(method: &str) -> bool {
         || method.starts_with("lease.")
 }
 
+/// `action_log` 保留的最近动作条数（长时运行下防止无界增长）。
+pub const ACTION_LOG_CAP: usize = 4096;
+
 /// 控制面状态：单调 `lease_epoch` + 滑动窗口幂等去重。
 pub struct ControlPlane {
     pub lease_epoch: u64,
@@ -237,6 +240,10 @@ impl ControlPlane {
             CapabilityToken::Graph => unreachable!(),
         };
         self.action_log.push((actor, epoch));
+        if self.action_log.len() > ACTION_LOG_CAP {
+            let excess = self.action_log.len() - ACTION_LOG_CAP;
+            self.action_log.drain(..excess);
+        }
         self.executed.insert(triplet.clone(), Value::Null);
         self.window.push_back(triplet);
         while self.window.len() > self.window_capacity {

@@ -26,6 +26,46 @@ fn call(adapter: &mut Adapter, id: u64, method: &str, params: Value) -> Value {
     serde_json::from_str(&line).unwrap()
 }
 
+
+#[test]
+fn audit_replay_and_history_stay_bounded() {
+    let mut a = adapter();
+    let r = call(
+        &mut a,
+        1,
+        "session.create",
+        json!({"_capability_token": HUMAN, "session_id": "s-bound", "lease_epoch": 1, "request_id": "c0"}),
+    );
+    assert!(r.get("result").is_some(), "session.create failed: {r}");
+    for i in 0..1500u64 {
+        let r = call(
+            &mut a,
+            100 + i,
+            "navigate",
+            json!({"_capability_token": HUMAN, "session_id": "s-bound", "lease_epoch": 1,
+                   "request_id": format!("n{i}"), "url": format!("https://example.com/p{i}")}),
+        );
+        assert!(r.get("result").is_some(), "navigate {i} failed: {r}");
+    }
+    assert!(
+        a.audit().len() <= 1024,
+        "audit grew to {}",
+        a.audit().len()
+    );
+    assert!(a.replay_len() <= 1024, "replay grew to {}", a.replay_len());
+    let hist = a.sessions()["s-bound"].history.len();
+    assert!(hist <= 256, "history grew to {hist}");
+    // 上限生效后仍保留最近条目（audit.tail 语义不变）
+    let r = call(
+        &mut a,
+        9000,
+        "audit.tail",
+        json!({"_capability_token": HUMAN, "limit": 5}),
+    );
+    assert_eq!(r["result"]["entries"].as_array().map(|e| e.len()), Some(5));
+    assert_eq!(a.sessions()["s-bound"].url, "https://example.com/p1499");
+}
+
 fn err_code(resp: &Value) -> i64 {
     resp["error"]["code"]
         .as_i64()

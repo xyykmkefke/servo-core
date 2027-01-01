@@ -10,10 +10,17 @@
 //! Agent-Owned 会话向非 `SessionPolicy` 白名单域导航时触发出口 PEP：挂起为
 //! `Handoff-Suspended` 并拒绝，等待人类 `handoff.release` 或外部逃生舱。
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+
+/// 内存中保留的最近审计条数（`audit.tail` 上限；长时运行下防止无界增长）。
+const AUDIT_CAP: usize = 1024;
+/// 幂等重放缓存条数（FIFO 淘汰；超出后同三元组会重新执行）。
+const REPLAY_CAP: usize = 1024;
+/// 每会话保留的最近导航历史条数。
+const HISTORY_CAP: usize = 256;
 use zenith_arbiter::{ArbiterError, EvictedSessionRecord, LeaseState, MemoryArbiter, RenderState};
 use zenith_ipc::{
     filter_page, mask_secrets, CapabilityToken, ControlPlane, DesensitizePolicy, DomField,
@@ -104,6 +111,7 @@ pub struct Adapter {
     sessions: BTreeMap<String, Session>,
     audit: Vec<AuditEntry>,
     replay: HashMap<WriteTriplet, Value>,
+    replay_order: VecDeque<WriteTriplet>,
     pending_actions: Vec<Value>,
     presentation_attached: bool,
     spool: Option<SpoolWriter>,
@@ -128,6 +136,7 @@ impl Adapter {
             sessions: BTreeMap::new(),
             audit: Vec::new(),
             replay: HashMap::new(),
+            replay_order: VecDeque::new(),
             pending_actions: Vec::new(),
             presentation_attached: false,
             spool: None,
@@ -178,6 +187,10 @@ impl Adapter {
         &self.audit
     }
 
+    pub fn replay_len(&self) -> usize {
+        self.replay.len()
+    }
+
     pub fn sessions(&self) -> &BTreeMap<String, Session> {
         &self.sessions
     }
@@ -218,6 +231,22 @@ impl Adapter {
             outcome: outcome.to_string(),
             detail: detail.to_string(),
         });
+        if self.audit.len() > AUDIT_CAP {
+            let excess = self.audit.len() - AUDIT_CAP;
+            self.audit.drain(..excess);
+        }
+    }
+
+    /// 记住写三元组的幂等结果，只保留最近 `REPLAY_CAP` 条（FIFO 淘汰）。
+    fn remember_replay(&mut self, triplet: WriteTriplet, result: Value) {
+        if self.replay.insert(triplet.clone(), result).is_none() {
+            self.replay_order.push_back(triplet);
+        }
+        while self.replay_order.len() > REPLAY_CAP {
+            if let Some(old) = self.replay_order.pop_front() {
+                self.replay.remove(&old);
+            }
+        }
     }
 
     /// 处理一行 JSON-RPC 请求，返回一行响应（空行与 MCP 通知返回空串）。
@@ -298,7 +327,7 @@ impl Adapter {
             Ok(None) => match self.dispatch(&cap, &actor, &req) {
                 Ok(result) => {
                     if let Some(t) = triplet {
-                        self.replay.insert(t, result.clone());
+                        self.remember_replay(t, result.clone());
                     }
                     self.record_audit(&actor, &req.method, &sid, "ok", "");
                     ok(id, result)
@@ -733,6 +762,10 @@ impl Adapter {
             session.url = effective_url.clone();
             session.title = mask_secrets(&title);
             session.history.push(effective_url.clone());
+            if session.history.len() > HISTORY_CAP {
+                let excess = session.history.len() - HISTORY_CAP;
+                session.history.drain(..excess);
+            }
             owner_is_human = matches!(session.owner, Owner::Human);
         }
         let _ = self.arbiter.set_render(
