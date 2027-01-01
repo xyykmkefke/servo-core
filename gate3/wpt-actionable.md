@@ -25,6 +25,7 @@
 | `0008` | 长时**单页** RSS（非 WPT，探针） | 单页持续分配时按 SpiderMonkey 自身 ~37 MiB 阈值才回收 | 消息循环按「上次 GC 后存活 + 8 MiB」回收 | 本文件 §1.1、`探针清单.md` |
 | `0009` | `window-management/additional-windowing-controls.tentative.https.html` | 4 FAIL（`window.maximize/minimize/restore/setResizable is not a function`）+ 1 FAIL（方法未暴露） | **5/5 子测试通过**；`window-management/` 5/5 as expected（原 4/5） | `/root/g3/wpt-fix-0009.log`、`/root/g3/wpt-fixdir-window-management.log` |
 | `0010` | `beacon/beacon-basic.https.window.html` | 2 FAIL（`Payload size restriction should be accumulated: type = string / arraybuffer`） | **25/25 子测试通过**；`beacon/` 17/17 as expected（原 16/17） | `/root/g3/wpt-fix-0010.log`、`/root/g3/wpt-fixdir-beacon.log` |
+| `0011` | `installedapp/`（`installedapp.https.window.html` + `idlharness.https.window.html`） | 0/2（`getInstalledRelatedApps` 未定义；iframe 内 `TypeError` 而非 `InvalidStateError`） | **2/2 as expected** | `/root/g3/wpt-cand-installedapp2.log` |
 
 ### 1.1 `0008` 的验收口径（单页 / 空闲场景）
 
@@ -36,8 +37,8 @@
 
 | 优先级 | 目标 | 现状（证据） | 入口 | 验收 |
 | --- | --- | --- | --- | --- |
-| P1 | `installedapp/*`（2 用例，`InvalidStateError` 未抛出） | batch10：`installedapp/*` 0/2，子测试报 `InvalidStateError` 未抛出；与 `0009` 的「非 web app 作用域拒绝」同源，先重跑该目录确认 `0009` 是否顺手修掉 | `components/script/dom/window/window.rs`、`Window.webidl` | `wpt-run.sh installedapp installedapp/` 退出码 0 或列出剩余差异 |
-| P1 | `webmessaging/postMessage_CryptoKey_insecure.sub.html` | top3-webmessaging：`TIMEOUT [expected OK]`，子测试 `insecure context should not receive an object for secure contexts only`（期望 FAIL 却超时） | `components/script/dom/window/window.rs` `postMessage` / `components/script/dom/postmessage`（结构化克隆 `CryptoKey`） | 单用例不再 TIMEOUT，子测试按 `META` 期望 |
+| ~~P1~~ 已完成 | `installedapp/*`（2 用例） | 已由 fork `0011` 修复：`getInstalledRelatedApps()` 在 iframe 内以 `InvalidStateError` 拒绝、顶层解析为空序列；`installedapp/` 2/2 as expected | `components/script/dom/navigator/navigator.rs`、`Navigator.webidl`、`Bindings.conf` | 已验证 `/root/g3/wpt-cand-installedapp2.log`（`EXIT=0`） |
+| ~~P1~~ 已验证通过 | `webmessaging/postMessage_CryptoKey_insecure.sub.html` | 0008–0011 构建单用例复跑 `EXIT=0`（`Expected results: 2 / Unexpected results: 0`）；top3 批次的 `TIMEOUT [expected OK]` 未再复现（疑似 debug 构建慢/超时倍率），保留记录，若回归再查 | `components/script/dom/window/window.rs` `postMessage` | `/root/g3/wpt-cand-postmessage.log` |
 | P2 | `trusted-types` 中 `script-src CSP directive is properly set.` | top2-trusted-types：250 测试 / 248 as expected，仅该子测试 FAIL | `components/script/dom/trustedtypes/`、`components/script/dom/csp`（Trusted Types 与 `script-src` 的 CSP 检查顺序） | 单用例 `trusted-types/` 中该文件 `Unexpected 0` |
 | P2 | `beacon/beacon-redirect.https.window.html` 等已全过，作为回归基线 | `beacon/` 17/17 as expected（0010 后） | `components/net/fetch/methods.rs` | 每次动 fetch/keepalive 都重跑 `beacon/` |
 | P3 | `webstorage` 中 `FAIL [expected TIMEOUT] StorageKey: test 3P about:blank window opened from a 3P iframe` | top3-webstorage：54/53，属 WPT 期望（TIMEOUT）与 runner 归类差异，非引擎 bug | — | 不改；记录在 `wpt-results.md` |

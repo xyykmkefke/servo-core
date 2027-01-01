@@ -45,6 +45,9 @@ fi
 if ! grep -q 'Register the keep-alive fetch record synchronously' components/net/resource_thread.rs; then
   git apply "$REPO_ROOT/fork/0010-gate3-beacon-keepalive-record-sync.patch"
 fi
+if ! grep -q 'GetInstalledRelatedApps' components/script/dom/navigator/navigator.rs; then
+  git apply "$REPO_ROOT/fork/0011-gate3-get-installed-related-apps.patch"
+fi
 
 echo "start $(date -u +%H:%M:%S)  servo=$(git log --oneline -1)"
 CARGO_TARGET_DIR="$TARGET_DIR" CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}" \
